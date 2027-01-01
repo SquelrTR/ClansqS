@@ -1,7 +1,7 @@
 {
   "name": "kurulum-pro",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Format sonrası resmi uygulama, sürücü, sistem inceleme, donanım testi ve temizlik masaüstü uygulaması.",
   "author": "Kurulum Pro",
   "main": "electron/main.cjs",
@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
-    "build:electron": "ELECTRON_BUILD=true vite build",
-    "desktop:build:win": "npm run build:electron && electron-builder --config electron-builder.json --win --x64",
+    "build:electron": "vite build --mode electron",
+    "desktop:build:win": "npm run build:electron && npx electron-builder --config electron-builder.json --win --x64",
     "preview": "vite preview",
     "clean": "rm -rf dist release server.js",
     "lint": "tsc --noEmit"

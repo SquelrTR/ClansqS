@@ -1,4 +1,9 @@
-import type { FolderScanResult } from '../types';
+import type {
+  AppUpdateInfo,
+  FolderScanResult,
+  UpdateProgressPayload,
+  WingetUpgradeItem,
+} from '../types';
 
 export interface NativeDiskInfo {
   FriendlyName?: string;
@@ -31,12 +36,29 @@ export interface NativeCommandResult {
   stderr: string;
 }
 
+export interface WingetUpdatesCheckResult {
+  ok: boolean;
+  error?: string;
+  items: WingetUpgradeItem[];
+  rawOutput?: string;
+}
+
 export interface KurulumNativeBridge {
   isDesktop: boolean;
   platform: string;
   openExternal: (url: string) => Promise<{ ok: boolean; error?: string }>;
   getSystemSpecs: () => Promise<NativeSystemSpecs>;
+  getAppVersion: () => Promise<string>;
   installWinget: (wingetId: string) => Promise<NativeCommandResult>;
+  upgradeWinget: (wingetId: string) => Promise<NativeCommandResult>;
+  upgradeAllWinget: () => Promise<NativeCommandResult>;
+  checkWingetUpdates: () => Promise<WingetUpdatesCheckResult>;
+  checkAppUpdate: (repoSlug: string) => Promise<AppUpdateInfo>;
+  downloadAndInstallUpdate: (
+    downloadUrl: string,
+    fileName: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateProgress: (callback: (payload: UpdateProgressPayload) => void) => () => void;
   runPowerShell: (command: string) => Promise<NativeCommandResult>;
   pickAndScanFolder: () => Promise<FolderScanResult | null>;
 }

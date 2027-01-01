@@ -5,6 +5,7 @@ export type NavSection =
   | 'system'
   | 'diagnostics'
   | 'cleaner'
+  | 'updates'
   | 'checklist';
 
 export type ItemKind = 'app' | 'driver';
@@ -134,4 +135,35 @@ export interface SystemSnapshot {
   batteryLevel: number | null;
   batteryCharging: boolean | null;
   touchPoints: number;
+}
+
+export interface WingetUpgradeItem {
+  name: string;
+  id: string;
+  currentVersion: string;
+  availableVersion: string;
+  source: string;
+}
+
+export interface AppUpdateInfo {
+  ok: boolean;
+  error?: string;
+  currentVersion: string;
+  latestVersion?: string;
+  hasUpdate?: boolean;
+  releaseName?: string;
+  releaseNotes?: string;
+  publishedAt?: string;
+  htmlUrl?: string;
+  assetName?: string;
+  assetSize?: number;
+  downloadUrl?: string;
+}
+
+export interface UpdateProgressPayload {
+  stage: 'downloading' | 'verifying' | 'launching' | 'error';
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+  message?: string;
 }

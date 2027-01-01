@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Keyboard,
   Maximize2,
@@ -548,30 +549,32 @@ export function DiagnosticsView() {
       )}
 
       {/* Fullscreen Dead Pixel Overlay */}
-      {fullscreenIdx !== null && (
-        <div
-          className="fixed inset-0 z-[100] cursor-pointer select-none flex items-end justify-center pb-8"
-          style={{ background: PIXEL_COLORS[fullscreenIdx].bg }}
-          onClick={() => setFullscreenIdx((i) => (i === null ? 0 : (i + 1) % PIXEL_COLORS.length))}
-        >
+      {fullscreenIdx !== null &&
+        createPortal(
           <div
-            className="px-4 py-2 rounded-full bg-black/70 backdrop-blur-md text-white text-xs font-medium inline-flex items-center gap-3"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[100] cursor-pointer select-none flex items-end justify-center pb-8"
+            style={{ background: PIXEL_COLORS[fullscreenIdx].bg }}
+            onClick={() => setFullscreenIdx((i) => (i === null ? 0 : (i + 1) % PIXEL_COLORS.length))}
           >
-            <span>
-              {PIXEL_COLORS[fullscreenIdx].name} ({fullscreenIdx + 1}/{PIXEL_COLORS.length})
-            </span>
-            <button
-              type="button"
-              onClick={exitPixelTest}
-              className="p-1 rounded-full hover:bg-white/20"
-              aria-label="Testten çık"
+            <div
+              className="px-4 py-2 rounded-full bg-black/70 backdrop-blur-md text-white text-xs font-medium inline-flex items-center gap-3"
+              onClick={(e) => e.stopPropagation()}
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+              <span>
+                {PIXEL_COLORS[fullscreenIdx].name} ({fullscreenIdx + 1}/{PIXEL_COLORS.length})
+              </span>
+              <button
+                type="button"
+                onClick={exitPixelTest}
+                className="p-1 rounded-full hover:bg-white/20"
+                aria-label="Testten çık"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

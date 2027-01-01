@@ -1,34 +1,22 @@
-# Kurulum Pro — Windows Masaüstü Uygulaması (.exe) Derleme Rehberi
+# Kurulum Pro — Windows Masaüstü Uygulaması (.exe) ve Güncelleme Rehberi
 
-Bu proje **aynı arayüzü** kullanarak doğrudan gerçek bir Windows masaüstü uygulamasına (**Electron**) ve kurulum dosyasına (**`Kurulum-Pro-Setup-1.0.0.exe`** + **`Kurulum-Pro-Portable-1.0.0.exe`**) derlenecek şekilde hazırlanmıştır.
+Bu proje **aynı arayüzü** kullanarak gerçek bir Windows masaüstü uygulamasına (**Electron**) ve kurulum dosyasına (**`Kurulum-Pro-Setup-1.1.0.exe`** + **`Kurulum-Pro-Portable-1.1.0.exe`**) derlenecek şekilde hazırlanmıştır.
 
-## Seçenek 1: GitHub Actions ile Bulutta Otomatik `.exe` Üretme (En Kolay)
-Bilgisayarınıza herhangi bir geliştirme aracı kurmadan:
-1. Projeyi kendi GitHub deponuza aktarın (AI Studio içinden GitHub’a eşitleyin).
-2. GitHub’da **Actions** sekmesine girin → **Build Windows EXE Setup** iş akışını çalıştırın.
-3. İşlem tamamlandığında **Artifacts → Kurulum-Pro-Windows-EXE** altında hazır:
-   - `Kurulum-Pro-Setup-1.0.0.exe` (Türkçe NSIS kurulum sihirbazı, masaüstü kısayolu, Yönetici izni)
-   - `Kurulum-Pro-Portable-1.0.0.exe` (kurulumsuz taşınabilir uygulama)
-   dosyalarını indirin.
-
-## Seçenek 2: Kendi Windows Bilgisayarınızda Derleme
-Node.js 20+ kurulu bir Windows PC’de proje klasöründe şu komutları çalıştırın:
+## Seçenek 1: ZIP Paketini İndirip Windows’ta Otomatik Derleme
+1. Uygulamadaki **Masaüstüne Kur → Kaynak Paketi İndir (.zip)** düğmesine tıklayın.
+2. **Win + X → Terminal (PowerShell)** açın.
+3. Uygulamadaki **Komutu Kopyala** düğmesiyle kopyaladığınız komutu yapıştırıp Enter’a basın (ZIP’i otomatik bulur, çıkarır, engeli kaldırır ve `EXE-OLUSTUR.ps1` betiğini aynı pencerede çalıştırır):
 
 ```powershell
-npm install
-npm install --no-save electron electron-builder
-$env:ELECTRON_BUILD="true"
-npm run build
-npx electron-builder --config electron-builder.json --win --x64
+$z=Get-ChildItem "$env:USERPROFILE\Downloads","$env:USERPROFILE\Desktop" -Filter "Kurulum-Pro-Windows-EXE-Kit*.zip" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if(-not $z){Write-Host "ZIP bulunamadi"; return}; $d="$env:USERPROFILE\Desktop\Kurulum-Pro-Build"; Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue; Expand-Archive -LiteralPath $z.FullName -DestinationPath $d -Force; Get-ChildItem $d -Recurse | Unblock-File -ErrorAction SilentlyContinue; Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; & "$d\Kurulum-Pro\EXE-OLUSTUR.ps1"
 ```
 
-Çıktı dosyaları `release\` klasöründe oluşturulur:
-- `release\Kurulum-Pro-Setup-1.0.0.exe`
-- `release\Kurulum-Pro-Portable-1.0.0.exe`
+## Seçenek 2: Otomatik Güncelleme Sistemi (GitHub Releases)
+Kurulum Pro içinde **Güncellemeler** sekmesinden:
+- **PC Uygulamaları**: Winget ile bilgisayarınızdaki tüm programların güncellemelerini tarayın ve tek tıkla güncelleyin.
+- **Kurulum Pro Sürümü**: Kendi GitHub deponuzu (`kullanici/depo`) kaydedin; uygulama yeni sürümleri otomatik kontrol eder, `.exe` dosyasını indirir ve kurulum sihirbazını başlatır.
 
-## Masaüstü Uygulamasında Ekstra Yerel Özellikler
-`Kurulum Pro` `.exe` olarak çalıştırıldığında tarayıcı kısıtlamaları kalkar:
-- **Gerçek Windows donanım raporu**: Anakart, BIOS, gerçek RAM kapasitesi, işlemci modeli, ekran kartı ve fiziksel disk sağlığı doğrudan okunur.
-- **Doğrudan uygulama kurulumu**: Winget destekli tüm uygulama ve çalışma zamanları doğrudan uygulama içinden sessizce kurulur.
-- **Doğrudan temizlik ve DNS uygulama**: Temizlik, performans ve DNS ayarları pencere içinden doğrudan uygulanır.
-- **Yerel klasör tarayıcı**: Windows klasör seçici ve hızlı Node.js dosya/kopya tarayıcısı kullanılır.
+Yeni bir sürüm yayınlamak için:
+1. `package.json` içindeki `version` değerini artırın (ör. `1.2.0`).
+2. `git add . && git commit -m "v1.2.0" && git tag v1.2.0 && git push && git push --tags`
+3. GitHub Actions `.exe` dosyalarını derleyip **Releases** sayfasına otomatik yükler.

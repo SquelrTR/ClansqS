@@ -2,7 +2,8 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
-const { execFile } = require('child_process');
+const https = require('https');
+const { execFile, spawn } = require('child_process');
 
 let mainWindow = null;
 
@@ -36,7 +37,12 @@ function runCommandAsync(exe, args, timeoutMs = 120000) {
     execFile(
       exe,
       args,
-      { windowsHide: true, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 },
+      {
+        windowsHide: true,
+        timeout: timeoutMs,
+        maxBuffer: 8 * 1024 * 1024,
+        env: { ...process.env, LANG: 'en_US.UTF-8' },
+      },
       (error, stdout, stderr) => {
         resolve({
           ok: !error,
@@ -47,6 +53,198 @@ function runCommandAsync(exe, args, timeoutMs = 120000) {
       }
     );
   });
+}
+
+function compareSemver(a, b) {
+  const cleanA = String(a || '').replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const cleanB = String(b || '').replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(cleanA.length, cleanB.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const va = cleanA[i] || 0;
+    const vb = cleanB[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
+function fetchJsonHttps(url, redirectCount = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirectCount > 5) return reject(new Error('Çok fazla yönlendirme.'));
+    const req = https.get(
+      url,
+      {
+        headers: {
+          'User-Agent': `KurulumPro/${app.getVersion()}`,
+          Accept: 'application/vnd.github+json',
+        },
+        timeout: 15000,
+      },
+      (res) => {
+        if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
+          res.resume();
+          return fetchJsonHttps(res.headers.location, redirectCount + 1).then(resolve, reject);
+        }
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          body += chunk;
+          if (body.length > 4 * 1024 * 1024) {
+            req.destroy(new Error('Yanıt boyutu sınırı aşıldı.'));
+          }
+        });
+        res.on('end', () => {
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            return reject(new Error(`GitHub yanıtı: HTTP ${res.statusCode}`));
+          }
+          try {
+            resolve(JSON.parse(body));
+          } catch {
+            reject(new Error('Geçersiz JSON yanıtı.'));
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('Bağlantı zaman aşımına uğradı.')));
+  });
+}
+
+function isAllowedUpdateHost(urlStr) {
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== 'https:') return false;
+    return (
+      parsed.hostname === 'github.com' ||
+      parsed.hostname.endsWith('.github.com') ||
+      parsed.hostname === 'objects.githubusercontent.com' ||
+      parsed.hostname.endsWith('.githubusercontent.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function downloadFileWithProgress(url, destPath, onProgress, redirectCount = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirectCount > 6) return reject(new Error('Çok fazla yönlendirme.'));
+    if (!isAllowedUpdateHost(url)) {
+      return reject(new Error('Güvenilmeyen indirme kaynağı reddedildi.'));
+    }
+    const req = https.get(
+      url,
+      {
+        headers: { 'User-Agent': `KurulumPro/${app.getVersion()}` },
+        timeout: 60000,
+      },
+      (res) => {
+        if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
+          res.resume();
+          return downloadFileWithProgress(res.headers.location, destPath, onProgress, redirectCount + 1).then(
+            resolve,
+            reject
+          );
+        }
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          res.resume();
+          return reject(new Error(`İndirme hatası: HTTP ${res.statusCode}`));
+        }
+        const total = parseInt(res.headers['content-length'] || '0', 10) || 0;
+        let received = 0;
+        let lastPct = -1;
+        const fileStream = fs.createWriteStream(destPath);
+        res.on('data', (chunk) => {
+          received += chunk.length;
+          if (total > 0) {
+            const pct = Math.min(99, Math.round((received / total) * 100));
+            if (pct !== lastPct) {
+              lastPct = pct;
+              onProgress({
+                stage: 'downloading',
+                percent: pct,
+                receivedBytes: received,
+                totalBytes: total,
+              });
+            }
+          }
+        });
+        res.pipe(fileStream);
+        fileStream.on('finish', () => {
+          fileStream.close(() => {
+            onProgress({
+              stage: 'downloading',
+              percent: 100,
+              receivedBytes: received,
+              totalBytes: total || received,
+            });
+            resolve(destPath);
+          });
+        });
+        fileStream.on('error', (err) => {
+          fs.unlink(destPath, () => {});
+          reject(err);
+        });
+      }
+    );
+    req.on('error', (err) => {
+      fs.unlink(destPath, () => {});
+      reject(err);
+    });
+    req.on('timeout', () => {
+      req.destroy(new Error('İndirme zaman aşımına uğradı.'));
+    });
+  });
+}
+
+function parseWingetUpgradeTable(rawStdout) {
+  const lines = String(rawStdout || '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\r/g, ''));
+
+  const sepIdx = lines.findIndex((l) => /^-{10,}$/.test(l.trim()));
+  if (sepIdx <= 0) return [];
+
+  const header = lines[sepIdx - 1];
+  const cols = [];
+  const colRegex = /\S+(?:\s\S+)*/g;
+  let match;
+  while ((match = colRegex.exec(header)) !== null) {
+    cols.push({ label: match[0], start: match.index });
+  }
+  if (cols.length < 4) return [];
+
+  const items = [];
+  for (let i = sepIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    // Stop at summary lines such as "4 upgrades available."
+    if (cols[1].start >= line.length) break;
+
+    const getSlice = (idx) => {
+      const start = cols[idx].start;
+      const end = idx + 1 < cols.length ? cols[idx + 1].start : line.length;
+      if (start >= line.length) return '';
+      return line.slice(start, Math.min(end, line.length)).trim();
+    };
+
+    const name = getSlice(0);
+    const id = getSlice(1);
+    const currentVersion = getSlice(2);
+    const availableVersion = getSlice(3);
+    const source = cols.length >= 5 ? getSlice(4) : 'winget';
+
+    if (!id || !/^[A-Za-z0-9._+-]+$/.test(id)) continue;
+    if (!availableVersion) continue;
+
+    items.push({
+      name: name || id,
+      id,
+      currentVersion: currentVersion || 'Bilinmiyor',
+      availableVersion,
+      source: source || 'winget',
+    });
+  }
+  return items;
 }
 
 function createWindow() {
@@ -122,6 +320,9 @@ if (!gotLock) {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
+// IPC: App Version
+ipcMain.handle('kp:get-app-version', async () => app.getVersion());
 
 // IPC: Open official external website safely
 ipcMain.handle('kp:open-external', async (_event, url) => {
@@ -204,6 +405,164 @@ ipcMain.handle('kp:install-winget', async (_event, wingetId) => {
     ],
     300000
   );
+});
+
+// IPC: Check outdated apps via Winget
+ipcMain.handle('kp:check-winget-updates', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Winget yalnızca Windows üzerinde çalışır.', items: [] };
+  }
+  const wingetExe = resolveWingetExe();
+  const res = await runCommandAsync(
+    wingetExe,
+    ['upgrade', '--include-unknown', '--accept-source-agreements', '--disable-interactivity'],
+    90000
+  );
+  const items = parseWingetUpgradeTable(res.stdout);
+  if (!res.ok && items.length === 0) {
+    return {
+      ok: false,
+      error: res.stderr || res.stdout || 'Winget çalıştırılamadı.',
+      items: [],
+      rawOutput: res.stdout,
+    };
+  }
+  return { ok: true, items, rawOutput: res.stdout };
+});
+
+// IPC: Upgrade a single Winget package
+ipcMain.handle('kp:upgrade-winget', async (_event, wingetId) => {
+  if (typeof wingetId !== 'string' || !/^[A-Za-z0-9._+-]+$/.test(wingetId)) {
+    return { ok: false, code: 1, stdout: '', stderr: 'Geçersiz Winget paket kimliği.' };
+  }
+  if (process.platform !== 'win32') {
+    return { ok: false, code: 1, stdout: '', stderr: 'Winget yalnızca Windows üzerinde çalışır.' };
+  }
+  const wingetExe = resolveWingetExe();
+  return runCommandAsync(
+    wingetExe,
+    [
+      'upgrade',
+      '--id',
+      wingetId,
+      '--exact',
+      '--silent',
+      '--accept-package-agreements',
+      '--accept-source-agreements',
+    ],
+    300000
+  );
+});
+
+// IPC: Upgrade all outdated Winget packages
+ipcMain.handle('kp:upgrade-all-winget', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, code: 1, stdout: '', stderr: 'Winget yalnızca Windows üzerinde çalışır.' };
+  }
+  const wingetExe = resolveWingetExe();
+  return runCommandAsync(
+    wingetExe,
+    [
+      'upgrade',
+      '--all',
+      '--silent',
+      '--accept-package-agreements',
+      '--accept-source-agreements',
+    ],
+    600000
+  );
+});
+
+// IPC: Check Kurulum Pro self-update from GitHub Releases
+ipcMain.handle('kp:check-app-update', async (_event, repoSlug) => {
+  const currentVersion = app.getVersion();
+  const slug = String(repoSlug || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(slug)) {
+    return {
+      ok: false,
+      currentVersion,
+      error: 'Geçerli bir GitHub depo adı girin (örnek: kullanici/kurulum-pro).',
+    };
+  }
+  try {
+    const release = await fetchJsonHttps(`https://api.github.com/repos/${slug}/releases/latest`);
+    const latestVersion = String(release.tag_name || '').replace(/^v/i, '').trim();
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const setupAsset =
+      assets.find((a) => /setup.*\.exe$/i.test(String(a.name || ''))) ||
+      assets.find((a) => /\.exe$/i.test(String(a.name || '')));
+    const hasUpdate = Boolean(latestVersion) && compareSemver(latestVersion, currentVersion) > 0;
+    return {
+      ok: true,
+      currentVersion,
+      latestVersion,
+      hasUpdate,
+      releaseName: release.name || release.tag_name || latestVersion,
+      releaseNotes: String(release.body || '').trim(),
+      publishedAt: release.published_at || '',
+      htmlUrl: release.html_url || '',
+      assetName: setupAsset?.name || '',
+      assetSize: setupAsset?.size || 0,
+      downloadUrl: setupAsset?.browser_download_url || '',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      currentVersion,
+      error: err && err.message ? err.message : 'Güncelleme kontrolü başarısız oldu.',
+    };
+  }
+});
+
+// IPC: Download Setup EXE from GitHub Releases and launch installer
+ipcMain.handle('kp:download-and-install-update', async (event, downloadUrl, fileName) => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Otomatik kurulum yalnızca Windows üzerinde çalışır.' };
+  }
+  if (!isAllowedUpdateHost(downloadUrl)) {
+    return { ok: false, error: 'Geçersiz güncelleme bağlantısı.' };
+  }
+  const safeName = path.basename(String(fileName || 'Kurulum-Pro-Setup.exe')).replace(/[^A-Za-z0-9._-]/g, '_');
+  if (!safeName.toLowerCase().endsWith('.exe')) {
+    return { ok: false, error: 'İndirilen dosya bir Windows kurulum dosyası (.exe) değil.' };
+  }
+  const destPath = path.join(os.tmpdir(), safeName);
+  const sendProgress = (payload) => {
+    try {
+      event.sender.send('kp:update-progress', payload);
+    } catch {
+      // Ignore if window closed
+    }
+  };
+
+  try {
+    await downloadFileWithProgress(downloadUrl, destPath, sendProgress);
+    sendProgress({ stage: 'verifying', percent: 100, receivedBytes: 0, totalBytes: 0 });
+    const stat = fs.statSync(destPath);
+    if (stat.size < 1024 * 100) {
+      fs.unlink(destPath, () => {});
+      throw new Error('İndirilen güncelleme dosyası eksik veya bozuk görünüyor.');
+    }
+    sendProgress({ stage: 'launching', percent: 100, receivedBytes: stat.size, totalBytes: stat.size });
+    const child = spawn(destPath, [], {
+      detached: true,
+      stdio: 'ignore',
+    });
+    child.unref();
+    setTimeout(() => {
+      app.quit();
+    }, 900);
+    return { ok: true };
+  } catch (err) {
+    sendProgress({
+      stage: 'error',
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: 0,
+      message: err && err.message ? err.message : 'Güncelleme indirilemedi.',
+    });
+    return { ok: false, error: err && err.message ? err.message : 'Güncelleme indirilemedi.' };
+  }
 });
 
 // IPC: Execute transparent PowerShell command (cleanup, DNS, optimization)

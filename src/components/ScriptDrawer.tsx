@@ -348,8 +348,8 @@ export function ScriptDrawer({
                     Windows Masaüstü Uygulaması (.exe)
                   </div>
                   <p className="text-xs text-[#a1a1a6] leading-relaxed">
-                    Bu arayüzün birebir masaüstü sürümü <strong className="text-[#f5f5f7]">Kurulum-Pro-Setup-1.0.0.exe</strong>{' '}
-                    (Türkçe kurulum sihirbazı) ve <strong className="text-[#f5f5f7]">Kurulum-Pro-Portable-1.0.0.exe</strong>{' '}
+                    Bu arayüzün birebir masaüstü sürümü <strong className="text-[#f5f5f7]">Kurulum-Pro-Setup-1.1.0.exe</strong>{' '}
+                    (Türkçe kurulum sihirbazı) ve <strong className="text-[#f5f5f7]">Kurulum-Pro-Portable-1.1.0.exe</strong>{' '}
                     (kurulumsuz) olarak derlenmeye hazır. GitHub Actions iş akışı veya Windows’ta tek komutla `.exe` üretip
                     tüm paketleri pencere içinden doğrudan kurabilirsiniz.
                   </p>

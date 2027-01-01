@@ -6,6 +6,7 @@ import {
   HardDrive,
   LayoutGrid,
   ListChecks,
+  RefreshCw,
   Sparkles,
   Terminal,
 } from 'lucide-react';
@@ -24,7 +25,13 @@ import { OverviewView } from './components/OverviewView';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { ScriptDrawer } from './components/ScriptDrawer';
 import { SystemView } from './components/SystemView';
+import {
+  AUTO_UPDATE_STORAGE_KEY,
+  UPDATE_REPO_STORAGE_KEY,
+  UpdatesView,
+} from './components/UpdatesView';
 import type {
+  AppUpdateInfo,
   CatalogItem,
   ChecklistGroup,
   ChecklistItem,
@@ -32,7 +39,7 @@ import type {
   NavSection,
   PresetPack,
 } from './types';
-import { isDesktopApp } from './utils/native';
+import { getNativeBridge, isDesktopApp } from './utils/native';
 import { triggerFileDownload } from './utils/scripts';
 
 const STORAGE_KEYS = {
@@ -64,6 +71,7 @@ const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: type
   { id: 'system', label: 'Sistem Özellikleri', shortLabel: 'Sistem', icon: Cpu },
   { id: 'diagnostics', label: 'Donanım Testleri', shortLabel: 'Test', icon: Activity },
   { id: 'cleaner', label: 'Temizlik & Ağ', shortLabel: 'Temizlik', icon: Sparkles },
+  { id: 'updates', label: 'Güncellemeler', shortLabel: 'Güncelle', icon: RefreshCw },
   { id: 'checklist', label: 'Kontrol Listesi', shortLabel: 'Liste', icon: ListChecks },
 ];
 
@@ -109,6 +117,28 @@ export default function App() {
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
   const [scriptDrawerOpen, setScriptDrawerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [availableAppUpdate, setAvailableAppUpdate] = useState<AppUpdateInfo | null>(null);
+
+  useEffect(() => {
+    const bridge = getNativeBridge();
+    if (!bridge) return;
+    try {
+      const enabled = localStorage.getItem(AUTO_UPDATE_STORAGE_KEY) !== 'false';
+      const repo = localStorage.getItem(UPDATE_REPO_STORAGE_KEY) || '';
+      if (!enabled || !repo) return;
+      bridge
+        .checkAppUpdate(repo)
+        .then((info) => {
+          if (info.ok && info.hasUpdate) {
+            setAvailableAppUpdate(info);
+            setToast(`Yeni Kurulum Pro sürümü hazır: v${info.latestVersion}`);
+          }
+        })
+        .catch(() => {});
+    } catch {
+      // Ignore
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -435,6 +465,11 @@ export default function App() {
               >
                 <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#0a84ff]' : 'text-[#76767d]'}`} />
                 <span className="truncate">{item.label}</span>
+                {item.id === 'updates' && availableAppUpdate?.hasUpdate && (
+                  <span className="ml-auto text-[11px] font-mono text-[#0a84ff] shrink-0">
+                    v{availableAppUpdate.latestVersion}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -598,6 +633,14 @@ export default function App() {
               onToggleTweak={toggleTweakSelection}
               onSelectDns={setSelectedDnsId}
               onNotify={notify}
+            />
+          )}
+
+          {section === 'updates' && (
+            <UpdatesView
+              onNotify={notify}
+              initialAppUpdate={availableAppUpdate}
+              onAppUpdateFound={setAvailableAppUpdate}
             />
           )}
 
