@@ -425,11 +425,11 @@ export function GamerEdgeCompanion({
     return base;
   }, [quotes, quoteIdx, reaction]);
 
-  if (!enabled) return null;
-
   const profile = MASCOT_PROFILES[activeQuote.mascot];
   const canRenderImg = portraitOk[profile.id];
   const cutoutImage = useTransparentCutout(profile.image);
+
+  if (!enabled) return null;
 
   let placement: EdgePlacement = SECTION_EDGE_PLACEMENT[section] || 'bottom-right';
   if (avoidBottomRightHud && placement === 'bottom-right') {

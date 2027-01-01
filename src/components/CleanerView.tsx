@@ -302,14 +302,14 @@ export function CleanerView({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-full kp-panel self-start overflow-x-auto max-w-full">
+        <div className="flex items-center p-1 rounded-full bg-[#18181c] border border-white/[0.08] self-start overflow-x-auto max-w-full shadow-inner">
           <button
             type="button"
             onClick={() => setSubTab('disk')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap apple-press ${
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 apple-press ${
               subTab === 'disk'
-                ? 'bg-[#0a84ff] text-white'
-                : 'text-[#98989d] hover:text-[#f5f5f7]'
+                ? 'bg-[#0a84ff] text-white shadow-[0_4px_14px_rgba(10,132,255,0.4)]'
+                : 'text-[#a1a1aa] hover:text-white'
             }`}
           >
             Disk Temizleyici
@@ -317,10 +317,10 @@ export function CleanerView({
           <button
             type="button"
             onClick={() => setSubTab('tweaks')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap apple-press ${
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 apple-press ${
               subTab === 'tweaks'
-                ? 'bg-[#0a84ff] text-white'
-                : 'text-[#98989d] hover:text-[#f5f5f7]'
+                ? 'bg-[#0a84ff] text-white shadow-[0_4px_14px_rgba(10,132,255,0.4)]'
+                : 'text-[#a1a1aa] hover:text-white'
             }`}
           >
             Windows Ayarları
@@ -328,10 +328,10 @@ export function CleanerView({
           <button
             type="button"
             onClick={() => setSubTab('analyzer')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap apple-press ${
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 apple-press ${
               subTab === 'analyzer'
-                ? 'bg-[#0a84ff] text-white'
-                : 'text-[#98989d] hover:text-[#f5f5f7]'
+                ? 'bg-[#0a84ff] text-white shadow-[0_4px_14px_rgba(10,132,255,0.4)]'
+                : 'text-[#a1a1aa] hover:text-white'
             }`}
           >
             Klasör Analizi
@@ -339,25 +339,25 @@ export function CleanerView({
           <button
             type="button"
             onClick={() => setSubTab('network')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap apple-press ${
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 apple-press ${
               subTab === 'network'
-                ? 'bg-[#0a84ff] text-white'
-                : 'text-[#98989d] hover:text-[#f5f5f7]'
+                ? 'bg-[#0a84ff] text-white shadow-[0_4px_14px_rgba(10,132,255,0.4)]'
+                : 'text-[#a1a1aa] hover:text-white'
             }`}
           >
-            Başlangıç & Ağ
+            Ağ & Başlangıç
           </button>
         </div>
       </div>
 
       {subTab === 'disk' && (
         <div className="space-y-5 animate-view-enter">
-          <div className="p-6 rounded-[22px] kp-surface flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="p-6 rounded-2xl apple-card flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1 max-w-xl">
-              <h2 className="text-lg font-semibold text-[#f5f5f7]">
+              <h2 className="text-lg font-semibold text-white tracking-tight">
                 Temp ve Önbellek Temizleyici
               </h2>
-              <p className="text-sm text-[#98989d] leading-relaxed">
+              <p className="text-sm text-[#a1a1aa] leading-relaxed">
                 {nativeBridge
                   ? 'Temizlemeden önce Windows Temp, Prefetch, DirectX shader, Windows Update artıkları, tarayıcı önbellekleri ve Geri Dönüşüm Kutusu boyutlarını ölçün.'
                   : 'Gerçek disk boyutlarını ölçüp tek tıkla silme özelliği Windows masaüstü (.exe) uygulamasında çalışır. Webde aşağıdaki Windows Ayarları sekmesinden PowerShell temizlik betiği üretebilirsiniz.'}
@@ -369,7 +369,7 @@ export function CleanerView({
                   type="button"
                   disabled={cleanScanning || cleaning}
                   onClick={handleScanCleanup}
-                  className="h-10 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50"
+                  className="apple-btn-secondary h-10 px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                 >
                   {cleanScanning ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -383,7 +383,7 @@ export function CleanerView({
                     type="button"
                     disabled={cleaning || cleanScanning || selectedCleanIds.length === 0}
                     onClick={handleRunCleanup}
-                    className="h-10 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50 shadow-[0_8px_20px_-8px_rgba(10,132,255,0.8)]"
+                    className="apple-btn-primary h-10 px-5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                   >
                     {cleaning ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -400,7 +400,7 @@ export function CleanerView({
               <button
                 type="button"
                 onClick={() => setSubTab('tweaks')}
-                className="h-10 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold whitespace-nowrap shrink-0 self-start md:self-auto apple-press shadow-[0_8px_20px_-8px_rgba(10,132,255,0.8)]"
+                className="apple-btn-primary h-10 px-5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 self-start md:self-auto"
               >
                 PowerShell Ayarlarına Geç
               </button>
@@ -414,7 +414,7 @@ export function CleanerView({
           )}
 
           {nativeBridge && cleanupTargets.length > 0 && (
-            <section className="kp-surface rounded-[22px] overflow-hidden">
+            <section className="apple-card rounded-2xl overflow-hidden">
               <div className="divide-y divide-white/[0.06]">
                 {cleanupTargets.map((target) => {
                   const checked = selectedCleanIds.includes(target.id);
@@ -494,15 +494,15 @@ export function CleanerView({
               return (
                 <div
                   key={tweak.id}
-                  className={`rounded-[22px] transition-colors overflow-hidden ${
+                  className={`rounded-2xl transition-all duration-200 overflow-hidden apple-card ${
                     selected
-                      ? 'kp-panel-active'
-                      : 'kp-panel hover:bg-[#1c1c1e]'
+                      ? 'border-[#0a84ff]/40 bg-[#0a84ff]/[0.06] shadow-[0_8px_30px_rgba(10,132,255,0.15)]'
+                      : 'hover:border-white/20'
                   }`}
                 >
                   <div className="p-5 flex items-start justify-between gap-4">
                     <div className="space-y-1.5 min-w-0">
-                      <p className="text-xs text-[#636366]">
+                      <p className="text-xs text-[#a1a1aa]">
                         {tweak.group} ·{' '}
                         <span
                           className={
@@ -513,13 +513,13 @@ export function CleanerView({
                         </span>
                         {tweak.requiresAdmin ? ' · Yönetici gerekir' : ''}
                       </p>
-                      <h3 className="text-[16px] font-semibold text-[#f5f5f7]">
+                      <h3 className="text-base font-semibold text-white tracking-tight">
                         {tweak.title}
                       </h3>
-                      <p className="text-sm text-[#98989d] leading-relaxed">
+                      <p className="text-sm text-[#a1a1aa] leading-relaxed">
                         {tweak.description}
                       </p>
-                      <p className="text-xs text-[#636366] pt-0.5">Etki: {tweak.impact}</p>
+                      <p className="text-xs text-[#71717a] pt-0.5">Etki: {tweak.impact}</p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -527,7 +527,7 @@ export function CleanerView({
                         type="button"
                         onClick={() => setExpandedId(expanded ? null : tweak.id)}
                         aria-label={expanded ? 'Komutu gizle' : 'Komutu göster'}
-                        className="h-9 px-3.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1 whitespace-nowrap apple-press"
+                        className="apple-btn-secondary h-9 px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap"
                       >
                         Kod
                         {expanded ? (
@@ -543,7 +543,7 @@ export function CleanerView({
                           onClick={() =>
                             handleRunNativeCommand(tweak.id, tweak.powershellCommand, tweak.title)
                           }
-                          className="h-9 px-3.5 rounded-full bg-[#30d158]/15 hover:bg-[#30d158]/25 text-[#30d158] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50"
+                          className="h-9 px-3.5 rounded-xl bg-[#30d158]/15 hover:bg-[#30d158]/25 text-[#30d158] border border-[#30d158]/30 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50"
                         >
                           {runningKey === tweak.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -557,10 +557,10 @@ export function CleanerView({
                         type="button"
                         onClick={() => onToggleTweak(tweak.id)}
                         aria-pressed={selected}
-                        className={`h-9 px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press ${
+                        className={`h-9 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
                           selected
-                            ? 'bg-[#0a84ff] text-white'
-                            : 'bg-[#2c2c2e] text-[#f5f5f7] hover:bg-[#0a84ff]'
+                            ? 'apple-btn-primary'
+                            : 'apple-btn-secondary text-white'
                         }`}
                       >
                         {selected && <Check className="w-3.5 h-3.5" />}
@@ -597,12 +597,12 @@ export function CleanerView({
       {subTab === 'analyzer' && (
         /* Real Local Folder Size & Duplicate Analyzer */
         <div className="space-y-6 animate-view-enter">
-          <div className="p-8 rounded-[22px] kp-panel flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="p-8 rounded-2xl apple-card flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-1.5 max-w-xl">
-              <h2 className="text-lg font-semibold text-[#f5f5f7]">
+              <h2 className="text-lg font-semibold text-white tracking-tight">
                 Yerel Klasör Boyutu ve Kopya Dosya Tarayıcısı
               </h2>
-              <p className="text-sm text-[#98989d] leading-relaxed">
+              <p className="text-sm text-[#a1a1aa] leading-relaxed">
                 {nativeBridge
                   ? 'İndirilenler veya Masaüstü gibi bir klasör seçin. Masaüstü uygulaması klasörü yerel diskten doğrudan tarayarak en büyük dosyaları, uzantı dağılımını ve aynı isim-boyutlu kopyaları listeler.'
                   : 'İndirilenler veya Masaüstü gibi bir klasör seçin. Tarayıcı tüm dosyaları yüklemeden yalnızca kendi cihazınızda analiz ederek en büyük dosyaları, uzantı dağılımını ve aynı isim-boyutlu kopyaları listeler.'}
@@ -613,7 +613,7 @@ export function CleanerView({
                 type="button"
                 disabled={scanning}
                 onClick={handlePickFolderClick}
-                className="h-11 px-6 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap apple-press disabled:opacity-50 shadow-[0_8px_20px_-8px_rgba(10,132,255,0.8)]"
+                className="apple-btn-primary h-11 px-6 rounded-xl text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
               >
                 <FolderSearch className="w-4 h-4" />
                 {scanning ? 'Taranıyor...' : 'Klasör Seç'}
@@ -623,7 +623,7 @@ export function CleanerView({
                   type="button"
                   onClick={() => setScanResult(null)}
                   aria-label="Analiz sonucunu temizle"
-                  className="h-11 w-11 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-[#98989d] hover:text-white inline-flex items-center justify-center apple-press"
+                  className="apple-btn-secondary h-11 w-11 rounded-xl text-[#a1a1aa] hover:text-white inline-flex items-center justify-center"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -792,18 +792,18 @@ export function CleanerView({
                 return (
                   <div
                     key={dns.id}
-                    className={`p-5 rounded-[22px] flex flex-col justify-between gap-4 transition-colors ${
+                    className={`p-5 rounded-2xl flex flex-col justify-between gap-4 transition-all duration-200 apple-card ${
                       active
-                        ? 'kp-panel-active'
-                        : 'kp-panel kp-surface-hover'
+                        ? 'border-[#0a84ff]/50 bg-[#0a84ff]/[0.08] shadow-[0_8px_30px_rgba(10,132,255,0.2)]'
+                        : 'hover:border-white/20'
                     }`}
                   >
                     <div className="space-y-1.5">
-                      <p className="text-xs font-mono text-[#636366] tabular-nums">
+                      <p className="text-xs font-mono text-[#a1a1aa] tabular-nums">
                         {dns.primary} · {dns.secondary}
                       </p>
-                      <h3 className="text-base font-semibold text-[#f5f5f7]">{dns.name}</h3>
-                      <p className="text-xs leading-relaxed text-[#98989d]">{dns.note}</p>
+                      <h3 className="text-base font-semibold text-white tracking-tight">{dns.name}</h3>
+                      <p className="text-xs leading-relaxed text-[#a1a1aa]">{dns.note}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -819,10 +819,10 @@ export function CleanerView({
                             );
                           }
                         }}
-                        className={`flex-1 h-9 px-4 rounded-full text-xs font-semibold apple-press ${
+                        className={`flex-1 h-9 px-4 rounded-xl text-xs font-semibold ${
                           active
-                            ? 'bg-[#0a84ff] text-white'
-                            : 'bg-[#0a84ff]/15 hover:bg-[#0a84ff] text-[#409cff] hover:text-white'
+                            ? 'apple-btn-primary'
+                            : 'apple-btn-secondary text-[#0a84ff] hover:text-white'
                         }`}
                       >
                         {active ? 'Pakette' : 'Pakete Ekle'}
@@ -834,7 +834,7 @@ export function CleanerView({
                           onClick={() =>
                             handleRunNativeCommand(dns.id, dns.powershellCommand, dns.name)
                           }
-                          className="h-9 px-3.5 rounded-full bg-[#30d158]/15 hover:bg-[#30d158]/25 text-[#30d158] text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap apple-press disabled:opacity-50"
+                          className="h-9 px-3.5 rounded-xl bg-[#30d158]/15 hover:bg-[#30d158]/25 text-[#30d158] border border-[#30d158]/30 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap apple-press disabled:opacity-50"
                         >
                           {runningKey === dns.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -848,7 +848,7 @@ export function CleanerView({
                         type="button"
                         onClick={() => handleCopySingleCommand(dns.powershellCommand, dns.name)}
                         aria-label={`${dns.name} komutunu kopyala`}
-                        className="h-9 w-9 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-[#f5f5f7] inline-flex items-center justify-center apple-press"
+                        className="apple-btn-secondary h-9 w-9 rounded-xl text-[#a1a1aa] hover:text-white inline-flex items-center justify-center"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>

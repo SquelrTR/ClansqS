@@ -943,15 +943,15 @@ export default function App() {
                       sidebarCompact ? 'justify-center px-0' : 'gap-3 px-2.5 pr-3.5'
                     } ${
                       active
-                        ? 'kp-mode-cta text-white'
-                        : 'text-[#98989d] hover:text-[#f5f5f7] hover:bg-white/[0.06]'
+                        ? 'bg-[#0a84ff] text-white shadow-[0_4px_14px_rgba(10,132,255,0.4)]'
+                        : 'text-[#a1a1aa] hover:text-white hover:bg-white/[0.06]'
                     }`}
                   >
                     <span
                       className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors duration-200 ${
                         active
-                          ? 'bg-white/22 text-white'
-                          : 'bg-white/[0.06] text-[#98989d] group-hover:bg-white/[0.12] group-hover:text-white'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white/[0.06] text-[#a1a1aa] group-hover:bg-white/[0.12] group-hover:text-white'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -969,7 +969,7 @@ export default function App() {
                     {!sidebarCompact && item.id === 'apps' && selectedItems.length > 0 && (
                       <span
                         className={`ml-auto text-[11px] font-mono tabular-nums ${
-                          active ? 'text-white/90' : 'text-[#636366]'
+                          active ? 'text-white/90' : 'text-[#71717a]'
                         }`}
                       >
                         {selectedItems.length}
@@ -996,8 +996,8 @@ export default function App() {
               sidebarCompact ? 'justify-center px-0' : 'justify-between px-3.5'
             } ${
               mascotEnabled
-                ? 'bg-[#0a84ff]/15 text-[#409cff] hover:bg-[#0a84ff]/25'
-                : 'bg-white/[0.05] text-[#636366] hover:text-[#f5f5f7]'
+                ? 'bg-[#0a84ff]/15 text-[#409cff] hover:bg-[#0a84ff]/25 border border-[#0a84ff]/30'
+                : 'bg-white/[0.05] text-[#71717a] hover:text-white'
             }`}
           >
             <span className="inline-flex items-center gap-2">
@@ -1015,11 +1015,11 @@ export default function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               title="Ayarlar ve Profil Yönetimi"
-              className={`h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.11] text-xs font-medium text-[#f5f5f7] inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press ${
+              className={`h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-xs font-medium text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press ${
                 sidebarCompact ? 'col-span-2' : ''
               }`}
             >
-              <Settings className="w-3.5 h-3.5 text-[#98989d]" />
+              <Settings className="w-3.5 h-3.5 text-[#a1a1aa]" />
               {!sidebarCompact && <span>Ayarlar</span>}
             </button>
             {!sidebarCompact && (
@@ -1027,7 +1027,7 @@ export default function App() {
                 type="button"
                 onClick={() => setWizardOpen(true)}
                 title="Kurulum Sihirbazını Aç"
-                className="h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.11] text-xs font-medium text-[#98989d] hover:text-[#f5f5f7] inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
+                className="h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-xs font-medium text-[#a1a1aa] hover:text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#409cff]" />
                 <span>Sihirbaz</span>
@@ -1036,8 +1036,8 @@ export default function App() {
           </div>
           {!sidebarCompact && (
             <div className="px-3.5 py-2.5 rounded-2xl bg-black/45 hairline flex items-center justify-between text-xs">
-              <span className="text-[#98989d]">Kurulum özeti</span>
-              <span className="font-mono text-[#f5f5f7] tabular-nums">
+              <span className="text-[#a1a1aa]">Kurulum özeti</span>
+              <span className="font-mono text-white tabular-nums">
                 {totalPacketCount} seçili · {installedCount} hazır
               </span>
             </div>
@@ -1047,7 +1047,7 @@ export default function App() {
             type="button"
             onClick={() => setScriptDrawerOpen(true)}
             title={sidebarCompact ? `Kurulum Paketi (${totalPacketCount})` : undefined}
-            className={`group w-full h-11 rounded-full kp-mode-cta text-white text-sm font-semibold inline-flex items-center whitespace-nowrap apple-press ${
+            className={`group w-full h-11 rounded-full apple-btn-primary text-white text-sm font-semibold inline-flex items-center whitespace-nowrap apple-press ${
               sidebarCompact ? 'justify-center px-0' : 'justify-between px-4'
             }`}
           >
@@ -1084,17 +1084,28 @@ export default function App() {
               }`}
             >
               <StudioBrandMark />
-              <span className="text-[15px] font-semibold tracking-tight text-[#f5f5f7]">
+              <span className="text-[15px] font-semibold tracking-tight text-white">
                 Kurulum Pro
               </span>
             </button>
-            <p className="hidden lg:flex items-center gap-2 text-xs text-[#636366] truncate">
+            <div className="hidden lg:flex items-center gap-2 text-xs text-[#71717a] truncate">
               <span>{currentNav?.group}</span>
-              <span aria-hidden="true">/</span>
-              <span className="text-sm font-medium text-[#f5f5f7] truncate">
+              <span aria-hidden="true" className="text-white/20">/</span>
+              <span className="text-sm font-semibold text-white truncate">
                 {currentNav?.label}
               </span>
-            </p>
+              <div className="ml-3 pl-3 hairline-l flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="px-2.5 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-[#a1a1aa] hover:text-white inline-flex items-center gap-1.5 apple-press"
+                  title="Kullanım Modunu Değiştir"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0a84ff]" />
+                  <span>{currentModeDef.label}</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className={`flex items-center gap-2.5 shrink-0 ${desktopMode ? 'desktop-no-drag' : ''}`}>
@@ -1105,7 +1116,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSection('updates')}
-                className="h-9 px-3.5 rounded-full bg-[#0a84ff]/15 hover:bg-[#0a84ff]/25 border border-[#0a84ff]/40 text-[#409cff] text-xs font-medium whitespace-nowrap shrink-0 apple-press"
+                className="h-9 px-3.5 rounded-full bg-[#0a84ff]/15 hover:bg-[#0a84ff]/25 border border-[#0a84ff]/40 text-[#409cff] text-xs font-semibold whitespace-nowrap shrink-0 apple-press"
               >
                 Güncelle · v{availableAppUpdate.latestVersion}
               </button>
@@ -1115,15 +1126,15 @@ export default function App() {
               onClick={() => setSettingsOpen(true)}
               aria-label="Ayarlar"
               title="Ayarlar ve Profil Yönetimi"
-              className="h-9 px-3.5 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 apple-press"
+              className="h-9 px-4 rounded-full apple-btn-secondary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 apple-press"
             >
-              <Settings className="w-3.5 h-3.5 text-[#98989d]" />
+              <Settings className="w-3.5 h-3.5 text-[#a1a1aa]" />
               <span className="hidden sm:inline">Ayarlar</span>
             </button>
             <button
               type="button"
               onClick={() => setScriptDrawerOpen(true)}
-              className="h-9 px-4 rounded-full kp-mode-cta text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press"
+              className="h-9 px-5 rounded-full apple-btn-primary text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press shadow-[0_4px_16px_rgba(10,132,255,0.4)]"
             >
               <Terminal className="w-3.5 h-3.5" />
               <span className="tabular-nums">

@@ -1046,10 +1046,10 @@ export function DiagnosticsView({
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 hairline-b">
         <div className="space-y-1">
-          <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
+          <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-white">
             Donanım, Ekran Testleri ve PC Karnesi
           </h1>
-          <p className="text-sm text-[#98989d] max-w-2xl">
+          <p className="text-sm text-[#a1a1aa] max-w-2xl">
             Ekran Hz, GPU kare hızı, CPU/RAM hesaplama, klavye anti-ghosting, fare anahtarı, ses/mikrofon ve uygulama güvenlik açıklarını tek merkezden test edip PC’nize not verin.
           </p>
         </div>
@@ -1059,7 +1059,7 @@ export function DiagnosticsView({
             type="button"
             onClick={handleRunFullSuite}
             disabled={suiteRunning}
-            className="h-10 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap apple-press shadow-[0_10px_24px_-10px_rgba(10,132,255,0.85)]"
+            className="apple-btn-primary h-10 px-5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
           >
             <Play className="w-3.5 h-3.5" />
             {suiteRunning ? 'Testler Çalışıyor...' : 'Otomatik Testleri Başlat'}
@@ -1068,7 +1068,7 @@ export function DiagnosticsView({
             type="button"
             onClick={handleExportReport}
             disabled={overallScore === null}
-            className="h-10 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] disabled:opacity-40 hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+            className="apple-btn-secondary h-10 px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />
             Raporu İndir
@@ -1077,14 +1077,14 @@ export function DiagnosticsView({
       </div>
 
       {/* Live Dynamic PC Grade Panel */}
-      <section className="p-6 sm:p-7 rounded-[26px] kp-panel space-y-5">
+      <section className="p-6 sm:p-7 rounded-2xl apple-card space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-center gap-5">
-            <div className="w-20 h-20 rounded-[22px] bg-black hairline flex flex-col items-center justify-center shrink-0">
+            <div className="w-20 h-20 rounded-2xl bg-[#08080a]/90 border border-white/10 flex flex-col items-center justify-center shrink-0 shadow-inner">
               <span className={`text-3xl font-semibold tracking-tight ${gradeMeta.tone}`}>
                 {gradeMeta.grade}
               </span>
-              <span className="text-[11px] font-mono text-[#636366] tabular-nums">
+              <span className="text-[11px] font-mono text-[#a1a1aa] tabular-nums">
                 {overallScore !== null ? `${overallScore}/100` : 'Hazır'}
               </span>
             </div>
@@ -1092,14 +1092,14 @@ export function DiagnosticsView({
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Award className={`w-4 h-4 ${gradeMeta.tone}`} />
-                <h2 className="text-lg font-semibold text-[#f5f5f7]">{gradeMeta.label}</h2>
+                <h2 className="text-lg font-semibold text-white tracking-tight">{gradeMeta.label}</h2>
               </div>
-              <p className="text-sm text-[#98989d] max-w-2xl">{gradeMeta.summary}</p>
+              <p className="text-sm text-[#a1a1aa] max-w-2xl">{gradeMeta.summary}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-5 shrink-0">
-            <p className="text-xs text-[#636366] tabular-nums">
+            <p className="text-xs text-[#71717a] tabular-nums">
               Tamamlanan: {completedScores.filter((s) => s.score !== null).length} / {completedScores.length} kategori
             </p>
             <InlineMascotPeek
@@ -1114,11 +1114,11 @@ export function DiagnosticsView({
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 pt-4 hairline-t">
           {completedScores.map((c) => (
             <div key={c.label} className="space-y-1">
-              <p className="text-[11px] text-[#98989d] truncate">{c.label}</p>
+              <p className="text-[11px] text-[#a1a1aa] truncate">{c.label}</p>
               <p
                 className={`text-base font-semibold tabular-nums ${
                   c.score === null
-                    ? 'text-[#636366]'
+                    ? 'text-[#71717a]'
                     : c.score >= 85
                       ? 'text-[#30d158]'
                       : c.score >= 65
@@ -1128,14 +1128,14 @@ export function DiagnosticsView({
               >
                 {c.score !== null ? `${c.score} Puan` : '—'}
               </p>
-              <p className="text-[11px] text-[#636366] truncate tabular-nums">{c.detail}</p>
+              <p className="text-[11px] text-[#71717a] truncate tabular-nums">{c.detail}</p>
             </div>
           ))}
         </div>
       </section>
 
       {/* Segmented Test Navigation */}
-      <div className="flex items-center gap-1 p-1 rounded-full kp-panel overflow-x-auto max-w-full w-fit">
+      <div className="flex items-center p-1 rounded-full bg-[#18181c] border border-white/[0.08] overflow-x-auto max-w-full w-fit shadow-inner">
         {[
           { id: 'display' as const, label: 'Ekran & Hz', icon: Maximize2 },
           { id: 'gpu' as const, label: 'GPU & FPS', icon: Monitor },
@@ -1151,10 +1151,10 @@ export function DiagnosticsView({
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`px-3.5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all duration-200 apple-press ${
                 tab === item.id
-                  ? 'bg-[#0a84ff] text-white shadow-sm'
-                  : 'text-[#98989d] hover:text-[#f5f5f7]'
+                  ? 'bg-[#0a84ff] text-white shadow-[0_4px_14px_rgba(10,132,255,0.4)]'
+                  : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -1167,13 +1167,13 @@ export function DiagnosticsView({
       {/* TAB 1: DISPLAY / REFRESH RATE / GRADIENT */}
       {tab === 'display' && (
         <div className="space-y-5 animate-view-enter">
-          <div className="p-6 rounded-[24px] kp-panel space-y-5">
+          <div className="p-6 rounded-2xl apple-card space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-[#f5f5f7]">
+                <h2 className="text-base font-semibold text-white tracking-tight">
                   Canlı Yenileme Hızı (Hz) ve Kare Kararlılığı Ölçümü
                 </h2>
-                <p className="text-sm text-[#98989d]">
+                <p className="text-sm text-[#a1a1aa]">
                   Monitörün gerçek yenileme hızını, kare sapmasını ve renk gamını ölçün. Yüksek Hz monitörlerde Windows ayarlarını kontrol etmek için idealdir.
                 </p>
               </div>
@@ -1181,7 +1181,7 @@ export function DiagnosticsView({
                 type="button"
                 onClick={() => runDisplayBenchmark()}
                 disabled={displayTesting}
-                className="h-10 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap self-start sm:self-auto apple-press"
+                className="apple-btn-primary h-10 px-5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap self-start sm:self-auto disabled:opacity-50"
               >
                 <Activity className="w-3.5 h-3.5" />
                 {displayTesting ? 'Ölçülüyor...' : 'Ekran Hz Ölç'}
@@ -1191,26 +1191,26 @@ export function DiagnosticsView({
             {displayResult && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 hairline-t">
                 <div>
-                  <p className="text-xs text-[#98989d]">Algılanan Yenileme</p>
+                  <p className="text-xs text-[#a1a1aa]">Algılanan Yenileme</p>
                   <p className="text-2xl font-semibold text-[#0a84ff] tabular-nums mt-0.5">
                     {displayResult.hz} Hz
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#98989d]">Kare Süresi / Sapma</p>
-                  <p className="text-lg font-semibold text-[#f5f5f7] tabular-nums mt-1">
+                  <p className="text-xs text-[#a1a1aa]">Kare Süresi / Sapma</p>
+                  <p className="text-lg font-semibold text-white tabular-nums mt-1">
                     {displayResult.avgFrameMs} ms · ±{displayResult.jitterMs} ms
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#98989d]">Çözünürlük ve Ölçek</p>
-                  <p className="text-lg font-semibold text-[#f5f5f7] tabular-nums mt-1">
+                  <p className="text-xs text-[#a1a1aa]">Çözünürlük ve Ölçek</p>
+                  <p className="text-lg font-semibold text-white tabular-nums mt-1">
                     {displayResult.resolution} ({displayResult.dpr}x)
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#98989d]">Renk Uzayı / Düşen Kare</p>
-                  <p className="text-lg font-semibold text-[#f5f5f7] tabular-nums mt-1">
+                  <p className="text-xs text-[#a1a1aa]">Renk Uzayı / Düşen Kare</p>
+                  <p className="text-lg font-semibold text-white tabular-nums mt-1">
                     {displayResult.gamut} · {displayResult.hdr ? 'HDR' : 'SDR'} · {displayResult.droppedFrames}
                   </p>
                 </div>
@@ -1218,18 +1218,18 @@ export function DiagnosticsView({
             )}
           </div>
 
-          <div className="p-6 rounded-[24px] kp-panel space-y-4">
+          <div className="p-6 rounded-2xl apple-card space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-[#f5f5f7]">Ölü Piksel ve Işık Sızması Testi</h2>
-                <p className="text-sm text-[#98989d]">
-                  Tam ekran testini başlatın; tıklayarak veya ok tuşlarıyla renkleri gezin, <span className="font-mono text-[#f5f5f7]">Esc</span> ile çıkın.
+                <h2 className="text-base font-semibold text-white tracking-tight">Ölü Piksel ve Işık Sızması Testi</h2>
+                <p className="text-sm text-[#a1a1aa]">
+                  Tam ekran testini başlatın; tıklayarak veya ok tuşlarıyla renkleri gezin, <span className="font-mono text-white">Esc</span> ile çıkın.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => startPixelTest(0)}
-                className="h-10 px-5 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap self-start sm:self-auto apple-press"
+                className="apple-btn-secondary h-10 px-5 rounded-xl text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap self-start sm:self-auto"
               >
                 <Maximize2 className="w-3.5 h-3.5 text-[#0a84ff]" />
                 Tam Ekran Başlat
@@ -1245,10 +1245,10 @@ export function DiagnosticsView({
                   className="group text-left space-y-2 apple-press"
                 >
                   <div
-                    className="h-20 rounded-2xl hairline transition-transform duration-200 group-hover:scale-[1.03]"
+                    className="h-20 rounded-xl border border-white/10 transition-transform duration-200 group-hover:scale-[1.03]"
                     style={{ background: swatch.bg }}
                   />
-                  <p className="text-xs text-[#98989d] group-hover:text-[#f5f5f7] truncate">
+                  <p className="text-xs text-[#a1a1aa] group-hover:text-white truncate">
                     {swatch.name}
                   </p>
                 </button>
@@ -1256,20 +1256,20 @@ export function DiagnosticsView({
             </div>
           </div>
 
-          <div className="p-6 rounded-[24px] kp-panel space-y-4">
+          <div className="p-6 rounded-2xl apple-card space-y-4">
             <div className="space-y-1">
-              <h2 className="text-base font-semibold text-[#f5f5f7]">Renk Geçişi (Banding) ve Kontrast Kontrolü</h2>
-              <p className="text-sm text-[#98989d]">
+              <h2 className="text-base font-semibold text-white tracking-tight">Renk Geçişi (Banding) ve Kontrast Kontrolü</h2>
+              <p className="text-sm text-[#a1a1aa]">
                 Aşağıdaki ton geçişlerinde keskin çizgiler veya bloklanma görüyorsanız panel renk bit derinliğini (8/10-bit) kontrol edin.
               </p>
             </div>
             <div className="space-y-2.5">
               <div
-                className="h-10 rounded-xl hairline"
+                className="h-10 rounded-xl border border-white/10"
                 style={{ background: 'linear-gradient(90deg, #000000 0%, #ffffff 100%)' }}
               />
               <div
-                className="h-10 rounded-xl hairline"
+                className="h-10 rounded-xl border border-white/10"
                 style={{ background: 'linear-gradient(90deg, #000000 0%, #0a84ff 50%, #ffffff 100%)' }}
               />
               <div className="grid grid-cols-8 gap-1.5 pt-1">
@@ -1277,7 +1277,7 @@ export function DiagnosticsView({
                   (hex) => (
                     <div
                       key={hex}
-                      className="h-9 rounded-lg hairline flex items-center justify-center text-[10px] font-mono text-[#98989d]"
+                      className="h-9 rounded-lg border border-white/5 flex items-center justify-center text-[10px] font-mono text-[#a1a1aa]"
                       style={{ backgroundColor: hex }}
                     >
                       {hex === '#ffffff' ? '' : hex}

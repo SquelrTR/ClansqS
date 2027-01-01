@@ -433,36 +433,36 @@ export function SystemView({ onNotify }: SystemViewProps) {
   return (
     <div className="space-y-8 animate-view-enter">
       {/* Apple Dark Header Banner */}
-      <section className="relative rounded-[26px] overflow-hidden kp-panel p-6 md:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <section className="relative rounded-[26px] overflow-hidden apple-card p-6 md:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         {archImgOk && (
           <img
             src={archVisualImg}
             alt="İşlemci ve bellek soğutma blokları"
             onError={() => setArchImgOk(false)}
-            className="absolute inset-0 w-full h-full object-cover object-right opacity-35 pointer-events-none select-none"
+            className="absolute inset-0 w-full h-full object-cover object-right opacity-30 pointer-events-none select-none"
           />
         )}
         <div
-          className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/60 pointer-events-none"
+          className="absolute inset-0 bg-gradient-to-r from-[#08080a] via-[#08080a]/90 to-transparent pointer-events-none"
           aria-hidden="true"
         />
-        <div className="relative z-10 space-y-1">
-          <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
+        <div className="relative z-10 space-y-1.5 max-w-2xl">
+          <h1 className="text-2xl md:text-[30px] font-semibold tracking-tight text-white">
             Sistem Özellikleri
           </h1>
-          <p className="text-sm text-[#98989d] max-w-2xl">
+          <p className="text-sm text-[#a1a1aa] leading-relaxed">
             {nativeSpecs
               ? 'Bilgisayarınızdan doğrudan okunan gerçek Windows donanım, anakart, BIOS, RAM ve disk sağlık bilgileri listelenir.'
               : 'Tarayıcınızdan güvenli şekilde okunabilen gerçek donanım ve ekran verileri aşağıda listelenir. Hiçbir veri dışarı gönderilmez.'}
           </p>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center gap-2 shrink-0">
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={runRefreshTest}
             disabled={measuringHz}
-            className="h-9 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50"
+            className="h-9 px-4 rounded-full apple-btn-secondary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${measuringHz ? 'animate-spin' : ''}`} />
             Hz Ölç
@@ -471,7 +471,7 @@ export function SystemView({ onNotify }: SystemViewProps) {
             type="button"
             onClick={handleCopyReport}
             disabled={!snapshot}
-            className="h-9 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50"
+            className="h-9 px-4 rounded-full apple-btn-secondary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50"
           >
             <Copy className="w-3.5 h-3.5" />
             Kopyala
@@ -480,7 +480,7 @@ export function SystemView({ onNotify }: SystemViewProps) {
             type="button"
             onClick={handleDownloadReport}
             disabled={!snapshot}
-            className="h-9 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50 shadow-[0_8px_20px_-8px_rgba(10,132,255,0.8)]"
+            className="h-9 px-5 rounded-full apple-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press disabled:opacity-50 shadow-[0_4px_16px_rgba(10,132,255,0.4)]"
           >
             <Download className="w-3.5 h-3.5" />
             Rapor İndir

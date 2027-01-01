@@ -715,24 +715,34 @@ export function CatalogView({
             return (
               <article
                 key={item.id}
-                className={`group flex flex-col justify-between p-5 rounded-[22px] transition-all duration-200 animate-stagger-in ${staggerClass} kp-surface-lift ${
+                className={`group flex flex-col justify-between p-6 rounded-[24px] transition-all duration-200 animate-stagger-in ${staggerClass} kp-surface-lift ${
                   isSelected
-                    ? 'kp-panel-active'
-                    : 'kp-panel kp-surface-hover'
+                    ? 'apple-card border-[#0a84ff]/60 shadow-[0_18px_40px_-18px_rgba(10,132,255,0.45)]'
+                    : 'apple-card hover:border-white/20'
                 }`}
               >
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {/* Top Row: Meta & Select Checkbox */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
-                      <p className="text-xs text-[#636366] truncate">
-                        {item.category} · {item.publisher}
+                      <p className="text-xs text-[#a1a1aa] font-medium truncate flex items-center gap-1.5">
+                        <span>{item.category}</span>
+                        <span aria-hidden="true" className="text-white/20">·</span>
+                        <span className="truncate">{item.publisher}</span>
                         {item.licenseType === 'Lisanslı / Ticari' ? (
-                          <span className="text-[#409cff]"> · Lisanslı</span>
+                          <>
+                            <span aria-hidden="true" className="text-white/20">·</span>
+                            <span className="text-[#0a84ff] font-semibold">Lisanslı</span>
+                          </>
                         ) : null}
-                        {item.isCustom ? ' · Özel' : ''}
+                        {item.isCustom ? (
+                          <>
+                            <span aria-hidden="true" className="text-white/20">·</span>
+                            <span className="text-[#30d158]">Özel</span>
+                          </>
+                        ) : null}
                       </p>
-                      <h3 className="text-[16px] font-semibold text-[#f5f5f7] leading-snug">
+                      <h3 className="text-lg font-semibold text-white tracking-tight leading-snug">
                         {item.name}
                       </h3>
                     </div>
@@ -743,8 +753,8 @@ export function CatalogView({
                       aria-pressed={isSelected}
                       className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors apple-press ${
                         isSelected
-                          ? 'bg-[#0a84ff] text-white'
-                          : 'bg-[#2c2c2e] text-transparent hover:text-[#98989d]'
+                          ? 'bg-[#0a84ff] text-white shadow-[0_2px_10px_rgba(10,132,255,0.5)]'
+                          : 'bg-[#222228] border border-white/10 text-transparent hover:text-[#a1a1aa]'
                       }`}
                     >
                       <Check
@@ -754,11 +764,11 @@ export function CatalogView({
                     </button>
                   </div>
 
-                  <p className="text-sm leading-relaxed text-[#98989d] line-clamp-2">
+                  <p className="text-sm leading-relaxed text-[#a1a1aa] line-clamp-2">
                     {item.description}
                   </p>
 
-                  <div className="flex items-center gap-2 text-xs text-[#636366] min-w-0">
+                  <div className="flex items-center gap-2 text-xs text-[#71717a] min-w-0">
                     <span className="truncate font-mono">{domain}</span>
                     {item.versionNote && (
                       <>
@@ -769,7 +779,7 @@ export function CatalogView({
                   </div>
 
                   {errMsg && (
-                    <p className="text-[11px] text-[#ff6961] bg-[#2a1215]/70 border border-[#ff453a]/25 rounded-xl px-3 py-1.5 leading-snug">
+                    <p className="text-[11px] text-[#ff6961] bg-[#2a1215]/80 border border-[#ff453a]/30 rounded-xl px-3 py-1.5 leading-snug">
                       {errMsg}
                     </p>
                   )}
@@ -777,13 +787,13 @@ export function CatalogView({
 
                 {/* Actions Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-4 mt-4 hairline-t">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {nativeBridge && item.wingetId ? (
                       <button
                         type="button"
                         disabled={installingId !== null}
                         onClick={() => handleNativeInstall(item)}
-                        className="h-8 px-3.5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+                        className="h-8 px-4 apple-btn-primary disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press shadow-sm"
                       >
                         {installingId === item.id ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -797,7 +807,7 @@ export function CatalogView({
                         type="button"
                         onClick={() => handleDownloadSingleScript(item)}
                         title="Tek tıkla PowerShell kurulum dosyası (.ps1) indir"
-                        className="h-8 px-3.5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+                        className="h-8 px-4 apple-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press shadow-sm"
                       >
                         <Download className="w-3 h-3" />
                         Kur (.ps1)
@@ -809,10 +819,10 @@ export function CatalogView({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => handleOpenOfficialUrl(item, e)}
-                      className="h-8 px-3 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+                      className="h-8 px-3.5 apple-btn-secondary text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
                     >
                       Resmi Site
-                      <ExternalLink className="w-3 h-3 text-[#98989d]" />
+                      <ExternalLink className="w-3 h-3 text-[#a1a1aa]" />
                     </a>
 
                     {item.wingetId && (
@@ -821,7 +831,7 @@ export function CatalogView({
                         onClick={() => handleCopyWinget(item)}
                         title={`Winget komutunu kopyala: ${item.wingetId}`}
                         aria-label={`${item.name} Winget komutunu kopyala`}
-                        className="h-8 w-8 rounded-full text-[#98989d] hover:text-[#f5f5f7] hover:bg-[#2c2c2e] inline-flex items-center justify-center apple-press"
+                        className="h-8 w-8 apple-btn-secondary inline-flex items-center justify-center apple-press"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
