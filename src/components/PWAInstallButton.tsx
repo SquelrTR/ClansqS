@@ -79,11 +79,11 @@ export function PWAInstallButton({ compact = false, onNotify }: PWAInstallButton
         onClick={() => setShowGuide(true)}
         className={
           compact
-            ? 'h-9 px-3 rounded-full bg-[#13161d] hover:bg-[#1a1f28] hairline text-[#d1d1d6] hover:text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 apple-press'
-            : 'w-full h-9 px-3 rounded-xl bg-[#13161d] hover:bg-[#1a1f28] hairline text-[#d1d1d6] hover:text-white text-xs font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press'
+            ? 'h-9 px-3.5 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 apple-press'
+            : 'w-full h-10 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press'
         }
       >
-        <MonitorDown className="w-3.5 h-3.5 text-[#9ba4b5]" />
+        <MonitorDown className="w-3.5 h-3.5 text-[#0a84ff]" />
         <span>{compact ? 'Kur' : 'Masaüstüne Kur'}</span>
       </button>
 
@@ -98,13 +98,13 @@ export function PWAInstallButton({ compact = false, onNotify }: PWAInstallButton
             aria-modal="true"
             aria-labelledby="pwa-guide-title"
           >
-            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-[#13161d] hairline p-6 space-y-5 shadow-2xl animate-modal-enter">
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[26px] kp-panel p-6 space-y-5 shadow-2xl animate-modal-enter">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
-                  <h3 id="pwa-guide-title" className="text-lg font-semibold text-[#f4f6fa]">
+                  <h3 id="pwa-guide-title" className="text-lg font-semibold text-[#f5f5f7]">
                     Kurulum Pro’yu Masaüstüne Kur
                   </h3>
-                  <p className="text-xs text-[#9ba4b5]">
+                  <p className="text-xs text-[#98989d]">
                     Windows kurulum kaynağını indirin veya tarayıcıdan hemen uygulama olarak ekleyin.
                   </p>
                 </div>
@@ -112,28 +112,28 @@ export function PWAInstallButton({ compact = false, onNotify }: PWAInstallButton
                   type="button"
                   onClick={() => setShowGuide(false)}
                   aria-label="Kapat"
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[#9ba4b5] hover:text-white hover:bg-[#222834] shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[#98989d] hover:text-white hover:bg-[#2c2c2e] shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Windows EXE Source Kit Card */}
-              <div className="p-4 rounded-xl bg-[#0d0f14] hairline space-y-3">
+              <div className="p-4 rounded-2xl bg-[#141416] hairline space-y-3">
                 <div className="space-y-1.5">
-                  <h4 className="text-sm font-semibold text-[#f4f6fa]">
+                  <h4 className="text-sm font-semibold text-[#f5f5f7]">
                     Windows .exe Derleme Paketi (Kaynak ZIP)
                   </h4>
-                  <p className="text-xs text-[#9ba4b5] leading-relaxed">
-                    Bu önizleme Linux üzerinde çalıştığından hazır <code className="font-mono text-[#d1d1d6]">.exe</code>{' '}
+                  <p className="text-xs text-[#98989d] leading-relaxed">
+                    Bu önizleme Linux üzerinde çalıştığından hazır <code className="font-mono text-[#f5f5f7]">.exe</code>{' '}
                     burada üretilemez. ZIP dosyasını indirin, sağ tıklayıp açmak yerine{' '}
-                    <strong className="text-[#f4f6fa]">Win + X → Terminal (PowerShell)</strong> açın ve kopyaladığınız komutu yapıştırıp Enter’a basın;
+                    <strong className="text-[#f5f5f7]">Win + X → Terminal (PowerShell)</strong> açın ve kopyaladığınız komutu yapıştırıp Enter’a basın;
                     pencere kapanmaz, ZIP’i otomatik çıkarır ve{' '}
-                    <code className="font-mono text-[#d1d1d6]">Kurulum-Pro-Setup-1.3.0.exe</code> dosyasını oluşturur.
+                    <code className="font-mono text-[#f5f5f7]">Kurulum-Pro-Setup-1.3.0.exe</code> dosyasını oluşturur.
                   </p>
                 </div>
 
-                <pre className="px-3 py-2 rounded-lg bg-black hairline text-[11px] font-mono text-[#d1d1d6] overflow-x-auto whitespace-pre-wrap break-all max-h-24">
+                <pre className="px-3.5 py-2.5 rounded-xl bg-black hairline text-[11px] font-mono text-[#f5f5f7] overflow-x-auto whitespace-pre-wrap break-all max-h-24">
                   {WIN_RUN_COMMAND}
                 </pre>
 
@@ -142,7 +142,7 @@ export function PWAInstallButton({ compact = false, onNotify }: PWAInstallButton
                     type="button"
                     disabled={downloadingZip}
                     onClick={handleDownloadKit}
-                    className="flex-1 h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press"
+                    className="flex-1 h-10 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press shadow-[0_8px_20px_-8px_rgba(10,132,255,0.8)]"
                   >
                     {downloadingZip ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -154,34 +154,34 @@ export function PWAInstallButton({ compact = false, onNotify }: PWAInstallButton
                   <button
                     type="button"
                     onClick={handleCopyBuildCmd}
-                    className="h-10 px-3.5 rounded-xl bg-[#1a1f28] hover:bg-[#222834] hairline text-[#f4f6fa] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 apple-press"
+                    className="h-10 px-4 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 apple-press"
                   >
                     {copiedCmd ? (
-                      <Check className="w-3.5 h-3.5 text-[#22c55e]" />
+                      <Check className="w-3.5 h-3.5 text-[#30d158]" />
                     ) : (
                       <Copy className="w-3.5 h-3.5" />
                     )}
                     {copiedCmd ? 'Kopyalandı' : 'Komutu Kopyala'}
                   </button>
                 </div>
-                <p className="text-[11px] text-[#6c7587]">
-                  Daha kolayı: projeyi GitHub’a aktarıp <strong className="text-[#9ba4b5]">Actions → Build Windows EXE Setup</strong> üzerinden hazır <code className="font-mono">.exe</code> indirebilirsiniz.
+                <p className="text-[11px] text-[#636366]">
+                  Daha kolayı: projeyi GitHub’a aktarıp <strong className="text-[#98989d]">Actions → Build Windows EXE Setup</strong> üzerinden hazır <code className="font-mono">.exe</code> indirebilirsiniz.
                 </p>
               </div>
 
               {/* Instant Browser Install (PWA) Card */}
-              <div className="p-4 rounded-xl bg-[#0d0f14] hairline space-y-3">
+              <div className="p-4 rounded-2xl bg-[#141416] hairline space-y-3">
                 <div className="space-y-1">
-                  <h4 className="text-sm font-semibold text-[#f4f6fa]">
+                  <h4 className="text-sm font-semibold text-[#f5f5f7]">
                     Tarayıcıdan Hemen Ekle (Hızlı)
                   </h4>
                   {isIOS ? (
-                    <p className="text-xs text-[#9ba4b5] leading-relaxed">
-                      Safari araç çubuğundaki <strong className="text-[#f4f6fa]">Paylaş</strong> simgesine dokunun,
-                      ardından <strong className="text-[#f4f6fa]">Ana Ekrana Ekle</strong> seçeneğini kullanın.
+                    <p className="text-xs text-[#98989d] leading-relaxed">
+                      Safari araç çubuğundaki <strong className="text-[#f5f5f7]">Paylaş</strong> simgesine dokunun,
+                      ardından <strong className="text-[#f5f5f7]">Ana Ekrana Ekle</strong> seçeneğini kullanın.
                     </p>
                   ) : (
-                    <p className="text-xs text-[#9ba4b5] leading-relaxed">
+                    <p className="text-xs text-[#98989d] leading-relaxed">
                       {isInstallable
                         ? 'Tek tıkla Kurulum Pro’yu çevrimdışı çalışan bağımsız masaüstü penceresi olarak kurun.'
                         : 'Önizleme penceresinde tarayıcı kurulum düğmesini gizleyebilir. Uygulamayı kendi yeni sekmesinde açıp Chrome/Edge adres çubuğundaki yükle simgesine tıklayın.'}
@@ -193,9 +193,9 @@ export function PWAInstallButton({ compact = false, onNotify }: PWAInstallButton
                   <button
                     type="button"
                     onClick={handleBrowserInstall}
-                    className="w-full h-9 px-4 rounded-xl bg-[#1a1f28] hover:bg-[#222834] hairline text-[#f4f6fa] text-xs font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press"
+                    className="w-full h-9 px-4 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press"
                   >
-                    <MonitorDown className="w-3.5 h-3.5 text-[#3b82f6]" />
+                    <MonitorDown className="w-3.5 h-3.5" />
                     Tarayıcıda Şimdi Kur
                   </button>
                 )}
@@ -204,7 +204,7 @@ export function PWAInstallButton({ compact = false, onNotify }: PWAInstallButton
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="w-full h-10 rounded-xl bg-[#1a1f28] hover:bg-[#222834] text-[#f4f6fa] text-sm font-medium apple-press"
+                className="w-full h-10 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-[#f5f5f7] text-sm font-medium apple-press"
               >
                 Kapat
               </button>
@@ -222,7 +222,7 @@ export function OfflineBanner() {
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-5 z-50 px-3.5 py-2 rounded-full bg-[#2c2110] border border-[#f59e0b]/40 text-[#fbbf24] text-xs font-medium inline-flex items-center gap-2 shadow-xl"
+      className="fixed bottom-5 left-5 z-50 px-4 py-2 rounded-full bg-[#241b0c] border border-[#ff9f0a]/40 text-[#ffd60a] text-xs font-medium inline-flex items-center gap-2 shadow-xl"
     >
       <WifiOff className="w-3.5 h-3.5" />
       <span>Çevrimdışı mod · Önbellekteki sürüm kullanılıyor</span>

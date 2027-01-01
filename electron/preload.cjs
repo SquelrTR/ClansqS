@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('kurulumNative', {
   getLiveMetrics: () => ipcRenderer.invoke('kp:get-live-metrics'),
   getAppVersion: () => ipcRenderer.invoke('kp:get-app-version'),
   installWinget: (wingetId) => ipcRenderer.invoke('kp:install-winget', wingetId),
+  installWingetCli: () => ipcRenderer.invoke('kp:install-winget-cli'),
   upgradeWinget: (wingetId) => ipcRenderer.invoke('kp:upgrade-winget', wingetId),
   upgradeAllWinget: () => ipcRenderer.invoke('kp:upgrade-all-winget'),
   listInstalledWinget: () => ipcRenderer.invoke('kp:list-installed-winget'),

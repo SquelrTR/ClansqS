@@ -7,6 +7,8 @@ import {
   HardDrive,
   LayoutGrid,
   ListChecks,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Sparkles,
   Terminal,
@@ -31,6 +33,7 @@ import { ScriptDrawer } from './components/ScriptDrawer';
 import { SystemView } from './components/SystemView';
 import {
   AUTO_UPDATE_STORAGE_KEY,
+  DEFAULT_UPDATE_REPO,
   UPDATE_REPO_STORAGE_KEY,
   UpdatesView,
 } from './components/UpdatesView';
@@ -45,6 +48,7 @@ import type {
 } from './types';
 import { getNativeBridge, isDesktopApp } from './utils/native';
 import { triggerFileDownload } from './utils/scripts';
+import { sanitizeExternalUrl } from './utils/system';
 
 const STORAGE_KEYS = {
   customItems: 'kurulum-pro:custom-items:v1',
@@ -55,6 +59,7 @@ const STORAGE_KEYS = {
   customChecklist: 'kurulum-pro:custom-checklist:v1',
   completedChecklist: 'kurulum-pro:completed-checklist:v1',
   selectedDns: 'kurulum-pro:selected-dns:v1',
+  sidebarCompact: 'kurulum-pro:sidebar-compact:v1',
 };
 
 function loadJsonArray<T>(key: string, fallback: T[]): T[] {
@@ -86,6 +91,39 @@ const NAV_ITEMS: {
   { id: 'diagnostics', label: 'Donanım Testleri', shortLabel: 'Test', group: 'Sistem', icon: Activity },
   { id: 'updates', label: 'Güncellemeler', shortLabel: 'Güncelle', group: 'Sistem', icon: RefreshCw },
 ];
+
+function StudioBrandMark() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 30 30"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect
+        x="1"
+        y="1"
+        width="28"
+        height="28"
+        rx="9"
+        fill="#141416"
+        stroke="rgba(255, 255, 255, 0.14)"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M9.5 8.5V21.5M19.5 8.5L12.5 15L19.5 21.5"
+        stroke="#F5F5F7"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="20.5" cy="15" r="2.2" fill="#0A84FF" />
+    </svg>
+  );
+}
 
 export default function App() {
   const [section, setSection] = useState<NavSection>('overview');
@@ -130,20 +168,34 @@ export default function App() {
   const [scriptDrawerOpen, setScriptDrawerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [availableAppUpdate, setAvailableAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [appVersion, setAppVersion] = useState('1.3.0');
+  const [sidebarCompact, setSidebarCompact] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.sidebarCompact) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const bridge = getNativeBridge();
     if (!bridge) return;
+    bridge
+      .getAppVersion()
+      .then((v) => {
+        if (v) setAppVersion(v);
+      })
+      .catch(() => {});
     try {
       const enabled = localStorage.getItem(AUTO_UPDATE_STORAGE_KEY) !== 'false';
-      const repo = localStorage.getItem(UPDATE_REPO_STORAGE_KEY) || '';
+      const repo = localStorage.getItem(UPDATE_REPO_STORAGE_KEY) || DEFAULT_UPDATE_REPO;
       if (!enabled || !repo) return;
       bridge
         .checkAppUpdate(repo)
         .then((info) => {
           if (info.ok && info.hasUpdate) {
             setAvailableAppUpdate(info);
-            setToast(`Yeni Kurulum Pro sürümü hazır: v${info.latestVersion}`);
+            setToast(`Yeni sürüm hazır: v${info.latestVersion} · Uygulama içinden güncelleyebilirsiniz`);
           }
         })
         .catch(() => {});
@@ -217,13 +269,21 @@ export default function App() {
     }
   }, [selectedDnsId]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.sidebarCompact, String(sidebarCompact));
+    } catch {
+      // Ignore
+    }
+  }, [sidebarCompact]);
+
   const notify = useCallback((message: string) => {
     setToast(message);
   }, []);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2600);
+    const timer = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -433,7 +493,30 @@ export default function App() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
-        if (Array.isArray(parsed.customItems)) setCustomItems(parsed.customItems);
+        if (Array.isArray(parsed.customItems)) {
+          const safeItems: CatalogItem[] = [];
+          for (const raw of parsed.customItems) {
+            if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string') continue;
+            const cleanUrl = sanitizeExternalUrl(String(raw.officialUrl || ''));
+            if (!cleanUrl) continue;
+            const rawWinget = typeof raw.wingetId === 'string' ? raw.wingetId.trim() : '';
+            const validWinget =
+              rawWinget && /^[A-Za-z0-9._+-]+$/.test(rawWinget) ? rawWinget : undefined;
+            safeItems.push({
+              id: typeof raw.id === 'string' ? raw.id : `custom-${Date.now()}`,
+              name: raw.name.trim().slice(0, 120),
+              publisher: typeof raw.publisher === 'string' ? raw.publisher.trim().slice(0, 120) : 'Özel Kaynak',
+              kind: raw.kind === 'driver' ? 'driver' : 'app',
+              category: raw.category || 'Yardımcı',
+              description: typeof raw.description === 'string' ? raw.description.slice(0, 400) : '',
+              officialUrl: cleanUrl,
+              wingetId: validWinget,
+              versionNote: typeof raw.versionNote === 'string' ? raw.versionNote.slice(0, 60) : undefined,
+              isCustom: true,
+            });
+          }
+          setCustomItems(safeItems);
+        }
         if (Array.isArray(parsed.selectedItemIds)) setSelectedItemIds(parsed.selectedItemIds);
         if (Array.isArray(parsed.installedItemIds)) setInstalledItemIds(parsed.installedItemIds);
         if (Array.isArray(parsed.selectedTweakIds)) setSelectedTweakIds(parsed.selectedTweakIds);
@@ -472,31 +555,69 @@ export default function App() {
   }
 
   const desktopMode = isDesktopApp();
+  const currentNav = NAV_ITEMS.find((i) => i.id === section);
 
   return (
-    <div className="min-h-screen bg-[#08090c] text-[#f4f6fa] flex flex-col lg:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#0d0f14]/95 hairline-r">
+    <div className="min-h-screen bg-black text-[#f5f5f7] flex flex-col lg:flex-row">
+      {/* Apple macOS / iPadOS Floating Frosted-Glass Navigation Dock */}
+      <aside
+        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:my-4 lg:ml-4 rounded-[30px] apple-vibrancy overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          sidebarCompact ? 'lg:w-[88px]' : 'lg:w-[272px]'
+        }`}
+      >
         <div
-          className={`px-6 h-16 flex items-center hairline-b ${desktopMode ? 'desktop-drag' : ''}`}
+          className={`pt-5 pb-4 flex items-center hairline-b ${
+            sidebarCompact ? 'px-3 justify-center flex-col gap-3' : 'px-5 justify-between'
+          } ${desktopMode ? 'desktop-drag' : ''}`}
         >
           <button
             type="button"
             onClick={() => setSection('overview')}
-            className={`text-[17px] font-semibold tracking-tight text-[#f4f6fa] whitespace-nowrap shrink-0 ${
+            title="Ana Sayfaya Dön"
+            className={`flex items-center gap-3 text-left whitespace-nowrap shrink-0 apple-press ${
               desktopMode ? 'desktop-no-drag' : ''
             }`}
           >
-            Kurulum Pro
+            <StudioBrandMark />
+            {!sidebarCompact && (
+              <div className="leading-tight">
+                <span className="block text-[15px] font-semibold tracking-tight text-[#f5f5f7]">
+                  Kurulum Pro
+                </span>
+                <span className="block text-[11px] font-mono text-[#636366] tabular-nums">
+                  v{appVersion}
+                </span>
+              </div>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSidebarCompact((v) => !v)}
+            title={sidebarCompact ? 'Yan menüyü genişlet' : 'Yan menüyü daralt'}
+            aria-label={sidebarCompact ? 'Yan menüyü genişlet' : 'Yan menüyü daralt'}
+            className={`w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[#98989d] hover:text-white flex items-center justify-center shrink-0 apple-press ${
+              desktopMode ? 'desktop-no-drag' : ''
+            }`}
+          >
+            {sidebarCompact ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-5 overflow-y-auto" aria-label="Ana menü">
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="Ana menü">
           {(['Kurulum', 'Sistem'] as const).map((group) => (
-            <div key={group} className="space-y-1">
-              <p className="px-3 pb-1 text-[11px] font-medium text-[#6c7587] tracking-wide">
-                {group}
-              </p>
+            <div key={group} className="space-y-1.5">
+              {!sidebarCompact ? (
+                <p className="px-3.5 pb-1 text-[11px] font-medium tracking-wide text-[#636366]">
+                  {group}
+                </p>
+              ) : (
+                <div className="mx-3 my-1 hairline-t" aria-hidden="true" />
+              )}
               {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
                 const Icon = item.icon;
                 const active = section === item.id;
@@ -506,21 +627,41 @@ export default function App() {
                     type="button"
                     onClick={() => setSection(item.id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`w-full h-9 px-3 rounded-xl flex items-center gap-3 text-[13px] font-medium transition-colors whitespace-nowrap apple-press ${
+                    title={sidebarCompact ? item.label : undefined}
+                    className={`group w-full h-11 rounded-full flex items-center text-[13px] font-medium transition-all duration-200 whitespace-nowrap apple-press ${
+                      sidebarCompact ? 'justify-center px-0' : 'gap-3 px-2.5 pr-3.5'
+                    } ${
                       active
-                        ? 'bg-[#1a1f28] text-[#f4f6fa] border border-white/[0.08]'
-                        : 'text-[#9ba4b5] hover:text-[#f4f6fa] hover:bg-[#13161d] border border-transparent'
+                        ? 'bg-gradient-to-b from-[#1e90ff] to-[#0a84ff] text-white shadow-[0_10px_24px_-8px_rgba(10,132,255,0.8),inset_0_1px_0_rgba(255,255,255,0.28)]'
+                        : 'text-[#98989d] hover:text-[#f5f5f7] hover:bg-white/[0.06]'
                     }`}
                   >
-                    <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        active ? 'text-[#3b82f6]' : 'text-[#6c7587]'
+                    <span
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors duration-200 ${
+                        active
+                          ? 'bg-white/22 text-white'
+                          : 'bg-white/[0.06] text-[#98989d] group-hover:bg-white/[0.12] group-hover:text-white'
                       }`}
-                    />
-                    <span className="truncate">{item.label}</span>
-                    {item.id === 'updates' && availableAppUpdate?.hasUpdate && (
-                      <span className="ml-auto text-[11px] font-mono text-[#60a5fa] shrink-0">
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </span>
+                    {!sidebarCompact && <span className="truncate">{item.label}</span>}
+                    {!sidebarCompact && item.id === 'updates' && availableAppUpdate?.hasUpdate && (
+                      <span
+                        className={`ml-auto text-[11px] font-mono font-semibold shrink-0 tabular-nums ${
+                          active ? 'text-white' : 'text-[#409cff]'
+                        }`}
+                      >
                         v{availableAppUpdate.latestVersion}
+                      </span>
+                    )}
+                    {!sidebarCompact && item.id === 'apps' && selectedItems.length > 0 && (
+                      <span
+                        className={`ml-auto text-[11px] font-mono tabular-nums ${
+                          active ? 'text-white/90' : 'text-[#636366]'
+                        }`}
+                      >
+                        {selectedItems.length}
                       </span>
                     )}
                   </button>
@@ -530,66 +671,103 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="p-4 hairline-t space-y-2.5">
-          <PWAInstallButton onNotify={notify} />
+        <div className={`hairline-t space-y-2.5 ${sidebarCompact ? 'p-3' : 'p-4'}`}>
+          {!sidebarCompact && (
+            <div className="px-3.5 py-2.5 rounded-2xl bg-black/45 hairline flex items-center justify-between text-xs">
+              <span className="text-[#98989d]">Kurulum özeti</span>
+              <span className="font-mono text-[#f5f5f7] tabular-nums">
+                {totalPacketCount} seçili · {installedCount} hazır
+              </span>
+            </div>
+          )}
+          {!sidebarCompact && <PWAInstallButton onNotify={notify} />}
           <button
             type="button"
             onClick={() => setScriptDrawerOpen(true)}
-            className="w-full h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] text-white text-sm font-medium inline-flex items-center justify-between whitespace-nowrap apple-press"
+            title={sidebarCompact ? `Kurulum Paketi (${totalPacketCount})` : undefined}
+            className={`group w-full h-11 rounded-full bg-gradient-to-b from-[#1e90ff] to-[#0a84ff] hover:from-[#409cff] hover:to-[#0a84ff] text-white text-sm font-semibold inline-flex items-center whitespace-nowrap apple-press shadow-[0_12px_28px_-10px_rgba(10,132,255,0.85),inset_0_1px_0_rgba(255,255,255,0.28)] ${
+              sidebarCompact ? 'justify-center px-0' : 'justify-between px-4'
+            }`}
           >
             <span className="inline-flex items-center gap-2">
-              <Terminal className="w-4 h-4" />
-              Kurulum Paketi
+              <Terminal className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
+              {!sidebarCompact && <span>Kurulum Paketi</span>}
             </span>
-            <span className="text-xs font-mono tabular-nums bg-black/25 px-2 py-0.5 rounded-md">
-              {totalPacketCount}
-            </span>
+            {!sidebarCompact && (
+              <span
+                key={totalPacketCount}
+                className="text-xs font-mono tabular-nums bg-black/30 px-2.5 py-0.5 rounded-full animate-pop"
+              >
+                {totalPacketCount}
+              </span>
+            )}
           </button>
         </div>
       </aside>
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar */}
+        {/* Top Bar Contract: Apple translucent bar, clean breadcrumb left, oval blue Paket CTA right */}
         <header
-          className={`sticky top-0 z-30 h-14 px-4 lg:px-8 apple-glass hairline-b flex items-center justify-between gap-4 ${
-            desktopMode ? 'desktop-drag pr-36 lg:pr-40' : ''
+          className={`sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-10 apple-glass hairline-b flex items-center justify-between gap-4 ${
+            desktopMode ? 'desktop-drag pr-36 lg:pr-44' : ''
           }`}
         >
-          <div className="flex items-center gap-6 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSection('overview')}
-              className={`lg:hidden text-[16px] font-semibold tracking-tight text-[#f4f6fa] whitespace-nowrap shrink-0 ${
+              className={`lg:hidden flex items-center gap-2.5 whitespace-nowrap shrink-0 apple-press ${
                 desktopMode ? 'desktop-no-drag' : ''
               }`}
             >
-              Kurulum Pro
+              <StudioBrandMark />
+              <span className="text-[15px] font-semibold tracking-tight text-[#f5f5f7]">
+                Kurulum Pro
+              </span>
             </button>
-            <p className="hidden lg:block text-sm font-medium text-[#9ba4b5] truncate">
-              {NAV_ITEMS.find((i) => i.id === section)?.label}
+            <p className="hidden lg:flex items-center gap-2 text-xs text-[#636366] truncate">
+              <span>{currentNav?.group}</span>
+              <span aria-hidden="true">/</span>
+              <span className="text-sm font-medium text-[#f5f5f7] truncate">
+                {currentNav?.label}
+              </span>
             </p>
           </div>
 
-          <div className={`flex items-center gap-2 shrink-0 ${desktopMode ? 'desktop-no-drag' : ''}`}>
+          <div className={`flex items-center gap-2.5 shrink-0 ${desktopMode ? 'desktop-no-drag' : ''}`}>
             <div className="lg:hidden">
               <PWAInstallButton compact onNotify={notify} />
             </div>
+            {availableAppUpdate?.hasUpdate && section !== 'updates' && (
+              <button
+                type="button"
+                onClick={() => setSection('updates')}
+                className="h-9 px-3.5 rounded-full bg-[#0a84ff]/15 hover:bg-[#0a84ff]/25 border border-[#0a84ff]/40 text-[#409cff] text-xs font-medium whitespace-nowrap shrink-0 apple-press"
+              >
+                Güncelle · v{availableAppUpdate.latestVersion}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setScriptDrawerOpen(true)}
-              className="h-9 px-3.5 rounded-full bg-[#1a1f28] hover:bg-[#222834] hairline text-[#f4f6fa] text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press"
+              className="h-9 px-4 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press shadow-[0_8px_20px_-8px_rgba(10,132,255,0.75)]"
             >
-              <Terminal className="w-3.5 h-3.5 text-[#3b82f6]" />
-              <span>Paket ({totalPacketCount})</span>
+              <Terminal className="w-3.5 h-3.5" />
+              <span className="tabular-nums">
+                Paket ·{' '}
+                <span key={totalPacketCount} className="inline-block animate-pop font-mono">
+                  {totalPacketCount}
+                </span>
+              </span>
             </button>
           </div>
         </header>
 
-        {/* Mobile Compact Tab Bar */}
+        {/* Mobile Floating Pill Tab Bar */}
         <nav
           aria-label="Mobil menü"
-          className="lg:hidden flex items-center gap-1 px-3 py-2 bg-[#0d0f14] hairline-b overflow-x-auto"
+          className="lg:hidden flex items-center gap-1.5 px-3 py-2.5 bg-black/90 backdrop-blur-xl hairline-b overflow-x-auto"
         >
           {NAV_ITEMS.map((item) => {
             const active = section === item.id;
@@ -599,10 +777,10 @@ export default function App() {
                 type="button"
                 onClick={() => setSection(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all apple-press ${
                   active
-                    ? 'bg-[#1a1f28] text-[#f4f6fa]'
-                    : 'text-[#9ba4b5] hover:text-[#f4f6fa]'
+                    ? 'bg-[#0a84ff] text-white shadow-sm'
+                    : 'bg-[#1c1c1e] text-[#98989d] hover:text-[#f5f5f7]'
                 }`}
               >
                 {item.shortLabel}
@@ -612,7 +790,7 @@ export default function App() {
         </nav>
 
         {/* Main Viewport */}
-        <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 py-8 lg:py-10">
+        <main className="flex-1 w-full max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-12 py-8 lg:py-11">
           {section === 'overview' && (
             <OverviewView
               totalItems={allItems.length}
@@ -685,7 +863,7 @@ export default function App() {
 
           {section === 'maintenance' && <MaintenanceView onNotify={notify} />}
 
-          {section === 'diagnostics' && <DiagnosticsView />}
+          {section === 'diagnostics' && <DiagnosticsView customItems={customItems} allItems={allItems} />}
 
           {section === 'cleaner' && (
             <CleanerView
@@ -721,9 +899,9 @@ export default function App() {
         </main>
 
         {/* Quiet Footer */}
-        <footer className="px-4 sm:px-6 lg:px-10 py-6 hairline-t text-xs text-[#6c7587] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span>Kurulum Pro · Tüm bağlantılar üreticilerin resmi web sitelerine yönlendirir.</span>
-          <span>Özel listeniz, profilleriniz ve testleriniz yalnızca cihazınızda çalışır.</span>
+        <footer className="px-4 sm:px-6 lg:px-10 py-5 hairline-t text-xs text-[#636366] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span>Kurulum Pro · Resmi kaynaklı kurulum ve yerel Windows yönetimi.</span>
+          <span>Tüm verileriniz ve profilleriniz yalnızca cihazınızda tutulur.</span>
         </footer>
       </div>
 
@@ -761,12 +939,12 @@ export default function App() {
 
       <OfflineBanner />
 
-      {/* Toast Notification */}
+      {/* Apple-style Floating Pill Toast */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[60] px-4 py-2.5 rounded-full bg-[#1a1f28]/95 backdrop-blur-xl hairline text-sm font-medium text-[#f4f6fa] shadow-2xl whitespace-nowrap animate-toast"
+          className="fixed bottom-6 left-1/2 z-[60] px-5 py-2.5 rounded-full bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/[0.12] text-sm font-medium text-[#f5f5f7] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9)] whitespace-nowrap animate-toast"
         >
           {toast}
         </div>

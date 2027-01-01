@@ -2,44 +2,46 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-obsidian: #08090c;
-  --color-chrome: #0d0f14;
-  --color-surface: #13161d;
-  --color-elevated: #1a1f28;
-  --color-hover: #222834;
-  --color-ink: #f4f6fa;
-  --color-ink-secondary: #9ba4b5;
-  --color-ink-muted: #6c7587;
-  --color-accent: #3b82f6;
-  --color-accent-hover: #60a5fa;
-  --color-emerald: #22c55e;
-  --color-amber: #f59e0b;
-  --color-coral: #ef4444;
+  --color-obsidian: #000000;
+  --color-chrome: #0a0a0c;
+  --color-surface: #141416;
+  --color-elevated: #1c1c1e;
+  --color-hover: #2c2c2e;
+  --color-ink: #f5f5f7;
+  --color-ink-secondary: #98989d;
+  --color-ink-muted: #636366;
+  --color-accent: #0a84ff;
+  --color-accent-hover: #409cff;
+  --color-emerald: #30d158;
+  --color-amber: #ff9f0a;
+  --color-coral: #ff453a;
 }
 
 @layer base {
   html {
-    background-color: #08090c;
-    color: #f4f6fa;
+    background-color: #000000;
+    color: #f5f5f7;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     color-scheme: dark;
   }
 
   body {
-    background-color: #08090c;
+    background-color: #000000;
     background-image:
-      radial-gradient(ellipse 80% 50% at 62% -10%, rgba(59, 130, 246, 0.085), transparent 62%),
-      radial-gradient(ellipse 50% 40% at 15% 0%, rgba(148, 163, 184, 0.04), transparent 60%);
+      radial-gradient(ellipse 68% 42% at 62% -10%, rgba(10, 132, 255, 0.085), transparent 64%),
+      radial-gradient(ellipse 46% 32% at 16% 0%, rgba(255, 255, 255, 0.025), transparent 62%);
     background-attachment: fixed;
-    color: #f4f6fa;
+    color: #f5f5f7;
     overflow-x: clip;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    letter-spacing: 0.005em;
+    letter-spacing: 0.004em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4 {
@@ -48,50 +50,104 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: #3b82f6;
+    outline-color: #0a84ff;
   }
 
   :focus-visible {
-    outline: 2px solid #3b82f6;
+    outline: 2px solid #0a84ff;
     outline-offset: 2px;
   }
 }
 
-/* Precision Titanium Graphite surfaces & hairlines */
+/* Apple Dark Mode Translucent Vibrancy & Neutral OLED Surfaces */
 .apple-glass {
-  background-color: rgba(13, 15, 20, 0.8);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
 }
 
+.apple-vibrancy {
+  background: linear-gradient(180deg, rgba(24, 24, 27, 0.84) 0%, rgba(16, 16, 18, 0.92) 100%);
+  backdrop-filter: saturate(190%) blur(28px);
+  -webkit-backdrop-filter: saturate(190%) blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 28px 64px -28px rgba(0, 0, 0, 0.96);
+}
+
+.kp-panel,
 .kp-surface {
-  background: linear-gradient(180deg, rgba(22, 26, 35, 0.94) 0%, rgba(18, 21, 29, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.075);
+  background: linear-gradient(180deg, rgba(28, 28, 30, 0.9) 0%, rgba(20, 20, 22, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+
+.kp-panel-active {
+  background: linear-gradient(180deg, rgba(16, 32, 52, 0.94) 0%, rgba(14, 22, 34, 0.97) 100%);
+  border: 1px solid rgba(10, 132, 255, 0.56);
+  box-shadow:
+    inset 0 1px 0 rgba(64, 156, 255, 0.22),
+    0 14px 32px -18px rgba(10, 132, 255, 0.48);
+}
+
+.kp-surface-hover {
+  transition:
+    transform 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    background 200ms ease,
+    border-color 200ms ease,
+    box-shadow 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .kp-surface-hover:hover {
-  background: linear-gradient(180deg, rgba(28, 33, 44, 0.96) 0%, rgba(22, 26, 35, 0.98) 100%);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(38, 38, 42, 0.95) 0%, rgba(26, 26, 29, 0.98) 100%);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 34px -20px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(10, 132, 255, 0.14);
+}
+
+.kp-surface-lift {
+  transition:
+    transform 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    border-color 200ms ease,
+    box-shadow 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    background-color 200ms ease;
+}
+
+.kp-surface-lift:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 34px -20px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(10, 132, 255, 0.18);
+}
+
+.kp-subrow {
+  background: rgba(12, 12, 14, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .hairline {
-  border: 1px solid rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 .hairline-b {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 .hairline-t {
-  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  border-top: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 .hairline-r {
-  border-right: 1px solid rgba(255, 255, 255, 0.075);
+  border-right: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 .hairline-l {
-  border-left: 1px solid rgba(255, 255, 255, 0.075);
+  border-left: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 .tabular-nums {
@@ -106,10 +162,50 @@
   -webkit-app-region: no-drag;
 }
 
-/* Subtle custom dark scrollbar */
+/* Authentic Apple iOS / macOS Green Toggle Switch */
+.kp-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: #2c2c2e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: background-color 240ms cubic-bezier(0.32, 0.72, 0, 1), border-color 240ms ease;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.kp-switch[aria-checked="true"] {
+  background-color: #30d158;
+  border-color: rgba(48, 209, 88, 0.75);
+}
+
+.kp-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kp-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.42);
+  transform: translateX(0);
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.kp-switch[aria-checked="true"] .kp-switch-thumb {
+  transform: translateX(20px);
+}
+
+/* Minimal Apple-like custom scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -117,19 +213,32 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.18);
+  background: rgba(152, 152, 157, 0.24);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.32);
+  background: rgba(152, 152, 157, 0.42);
 }
 
-/* Compositor-only crisp motion */
+/* Apple Spring Motion Curves (Compositor-only) */
 @keyframes viewEnter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.995);
+    transform: translateY(10px) scale(0.994);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes staggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -140,7 +249,7 @@
 @keyframes modalEnter {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.975);
+    transform: translateY(14px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -151,7 +260,7 @@
 @keyframes drawerEnter {
   from {
     opacity: 0;
-    transform: translateX(28px);
+    transform: translateX(30px);
   }
   to {
     opacity: 1;
@@ -171,7 +280,7 @@
 @keyframes toastSlide {
   from {
     opacity: 0;
-    transform: translate(-50%, 14px) scale(0.96);
+    transform: translate(-50%, 16px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -188,48 +297,140 @@
   }
 }
 
-.animate-view-enter {
-  animation: viewEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+@keyframes popIn {
+  0% {
+    transform: scale(0.74);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
+@keyframes heroSheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.36;
+  }
+  50% {
+    transform: translateX(180%) skewX(-18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(180%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes barShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-view-enter {
+  animation: viewEnter 340ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+.animate-stagger-in {
+  animation: staggerIn 340ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+.stagger-0 { animation-delay: 0ms; }
+.stagger-1 { animation-delay: 28ms; }
+.stagger-2 { animation-delay: 56ms; }
+.stagger-3 { animation-delay: 84ms; }
+.stagger-4 { animation-delay: 112ms; }
+.stagger-5 { animation-delay: 140ms; }
+.stagger-6 { animation-delay: 168ms; }
+.stagger-7 { animation-delay: 196ms; }
+.stagger-8 { animation-delay: 224ms; }
+.stagger-9 { animation-delay: 252ms; }
+.stagger-10 { animation-delay: 280ms; }
+
 .animate-modal-enter {
-  animation: modalEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalEnter 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 .animate-drawer-enter {
-  animation: drawerEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: drawerEnter 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 .animate-backdrop-fade {
-  animation: backdropFade 180ms ease-out both;
+  animation: backdropFade 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 .animate-toast {
-  animation: toastSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: toastSlide 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 .animate-bar-grow {
   transform-origin: left center;
-  animation: barGrow 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: barGrow 580ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-/* Subtle tactile press feedback */
+.animate-pop {
+  animation: popIn 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.kp-hero-sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent 0%, rgba(10, 132, 255, 0.08) 50%, transparent 100%);
+  pointer-events: none;
+  animation: heroSheen 9s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+
+.kp-bar-shimmer {
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.42) 50%, transparent 100%);
+  pointer-events: none;
+  animation: barShimmer 1.3s ease-in-out infinite;
+}
+
+/* Tactile Apple spring tap feedback */
 .apple-press {
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease, color 150ms ease;
+  transition:
+    transform 190ms cubic-bezier(0.32, 0.72, 0, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    opacity 180ms ease,
+    color 180ms ease,
+    box-shadow 200ms ease;
 }
 
 .apple-press:active {
-  transform: scale(0.975);
+  transform: scale(0.96);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-view-enter,
+  .animate-stagger-in,
   .animate-modal-enter,
   .animate-drawer-enter,
   .animate-backdrop-fade,
   .animate-toast,
-  .animate-bar-grow {
+  .animate-bar-grow,
+  .animate-pop,
+  .kp-hero-sheen,
+  .kp-bar-shimmer {
     animation: none !important;
+  }
+
+  .kp-surface-hover:hover,
+  .kp-surface-lift:hover {
+    transform: none !important;
   }
 
   .apple-press,

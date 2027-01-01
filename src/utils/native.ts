@@ -126,12 +126,14 @@ export interface NativeSystemErrorEvent {
 export interface NativeCommandResult {
   ok: boolean;
   code: number;
+  wingetMissing?: boolean;
   stdout: string;
   stderr: string;
 }
 
 export interface WingetUpdatesCheckResult {
   ok: boolean;
+  wingetMissing?: boolean;
   error?: string;
   items: WingetUpgradeItem[];
   rawOutput?: string;
@@ -145,9 +147,10 @@ export interface KurulumNativeBridge {
   getLiveMetrics: () => Promise<NativeLiveMetrics>;
   getAppVersion: () => Promise<string>;
   installWinget: (wingetId: string) => Promise<NativeCommandResult>;
+  installWingetCli: () => Promise<{ ok: boolean; method?: string; error?: string }>;
   upgradeWinget: (wingetId: string) => Promise<NativeCommandResult>;
   upgradeAllWinget: () => Promise<NativeCommandResult>;
-  listInstalledWinget: () => Promise<{ ok: boolean; error?: string; ids: string[] }>;
+  listInstalledWinget: () => Promise<{ ok: boolean; wingetMissing?: boolean; error?: string; ids: string[] }>;
   checkWingetUpdates: () => Promise<WingetUpdatesCheckResult>;
   getStartupItems: () => Promise<{ ok: boolean; error?: string; items: NativeStartupItem[] }>;
   toggleStartupItem: (

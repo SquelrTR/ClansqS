@@ -54,13 +54,28 @@ function escapeSingleQuotedPs(value: string): string {
   return value.replace(/'/g, "''").replace(/\r?\n/g, ' ');
 }
 
+function safeWingetId(raw?: string): string | null {
+  const trimmed = String(raw || '').trim();
+  return /^[A-Za-z0-9._+-]+$/.test(trimmed) ? trimmed : null;
+}
+
+function safeScriptUrl(raw?: string): string | null {
+  try {
+    const parsed = new URL(String(raw || '').trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function buildPowerShellScript(
   items: CatalogItem[],
   tweaks: OptimizationTweak[],
   options: { openManualDrivers: boolean; dnsPreset?: DnsPreset | null }
 ): string {
-  const wingetItems = items.filter((i) => Boolean(i.wingetId?.trim()));
-  const manualItems = items.filter((i) => !i.wingetId?.trim());
+  const wingetItems = items.filter((i) => Boolean(safeWingetId(i.wingetId)));
+  const manualItems = items.filter((i) => !safeWingetId(i.wingetId));
   const dateStr = new Date().toLocaleDateString('tr-TR');
 
   const lines: string[] = [
@@ -82,9 +97,11 @@ export function buildPowerShellScript(
     lines.push('  Write-Host "Winget bulunamadi. Microsoft Store uzerinden App Installer guncelleyin." -ForegroundColor Yellow');
     lines.push('} else {');
     for (const item of wingetItems) {
+      const wgId = safeWingetId(item.wingetId);
+      if (!wgId) continue;
       lines.push(`  Write-Host "Kuruluyor: ${safePsText(item.name)}" -ForegroundColor White`);
       lines.push(
-        `  winget install --id "${item.wingetId}" --exact --silent --accept-package-agreements --accept-source-agreements`
+        `  winget install --id "${wgId}" --exact --silent --accept-package-agreements --accept-source-agreements`
       );
     }
     lines.push('}');
@@ -94,8 +111,10 @@ export function buildPowerShellScript(
   if (options.openManualDrivers && manualItems.length > 0) {
     lines.push('# 2. Resmi Web Sitelerini Tarayicida Ac (Manuel Surucu / Uygulama)');
     for (const item of manualItems) {
+      const url = safeScriptUrl(item.officialUrl);
+      if (!url) continue;
       lines.push(`Write-Host "Resmi site aciliyor: ${safePsText(item.name)}" -ForegroundColor Gray`);
-      lines.push(`Start-Process "${item.officialUrl}"`);
+      lines.push(`Start-Process "${safePsText(url)}"`);
     }
     lines.push('');
   }
@@ -147,8 +166,8 @@ export function buildBatchScript(
   tweaks: OptimizationTweak[],
   options: { openManualDrivers: boolean; dnsPreset?: DnsPreset | null }
 ): string {
-  const wingetItems = items.filter((i) => Boolean(i.wingetId?.trim()));
-  const manualItems = items.filter((i) => !i.wingetId?.trim());
+  const wingetItems = items.filter((i) => Boolean(safeWingetId(i.wingetId)));
+  const manualItems = items.filter((i) => !safeWingetId(i.wingetId));
 
   const lines: string[] = [
     '@echo off',
@@ -162,9 +181,11 @@ export function buildBatchScript(
   if (wingetItems.length > 0) {
     lines.push('echo === Resmi Uygulama ve Calisma Zamanlari ===');
     for (const item of wingetItems) {
+      const wgId = safeWingetId(item.wingetId);
+      if (!wgId) continue;
       lines.push(`echo Kuruluyor: ${safeCmdText(item.name)}`);
       lines.push(
-        `"%WINGET_EXE%" install --id "${item.wingetId}" --exact --silent --accept-package-agreements --accept-source-agreements`
+        `"%WINGET_EXE%" install --id "${wgId}" --exact --silent --accept-package-agreements --accept-source-agreements`
       );
     }
     lines.push('echo.');
@@ -173,7 +194,9 @@ export function buildBatchScript(
   if (options.openManualDrivers && manualItems.length > 0) {
     lines.push('echo === Resmi Surucu ve Uygulama Siteleri Aciliyor ===');
     for (const item of manualItems) {
-      lines.push(`start "" "${item.officialUrl.replace(/%/g, '%%')}"`);
+      const url = safeScriptUrl(item.officialUrl);
+      if (!url) continue;
+      lines.push(`start "" "${safeCmdText(url)}"`);
     }
     lines.push('echo.');
   }
@@ -221,8 +244,8 @@ export function buildFullSetupWizardPs1(
     createRestorePoint: boolean;
   }
 ): string {
-  const wingetItems = items.filter((i) => Boolean(i.wingetId?.trim()));
-  const manualItems = options.openManualDrivers ? items.filter((i) => !i.wingetId?.trim()) : [];
+  const wingetItems = items.filter((i) => Boolean(safeWingetId(i.wingetId)));
+  const manualItems = options.openManualDrivers ? items.filter((i) => !safeWingetId(i.wingetId)) : [];
 
   const taskObjects: string[] = [];
 
@@ -232,13 +255,17 @@ export function buildFullSetupWizardPs1(
     );
   }
   for (const item of wingetItems) {
+    const wgId = safeWingetId(item.wingetId) || '';
+    const safeUrl = safeScriptUrl(item.officialUrl) || '';
     taskObjects.push(
-      `@{ Kind='winget'; Label='${escapeSingleQuotedPs(item.name)}'; Detail='Winget: ${escapeSingleQuotedPs(item.wingetId || '')}'; Id='${escapeSingleQuotedPs(item.wingetId || '')}'; Url='${escapeSingleQuotedPs(item.officialUrl)}'; Cmd='' }`
+      `@{ Kind='winget'; Label='${escapeSingleQuotedPs(item.name)}'; Detail='Winget: ${escapeSingleQuotedPs(wgId)}'; Id='${escapeSingleQuotedPs(wgId)}'; Url='${escapeSingleQuotedPs(safeUrl)}'; Cmd='' }`
     );
   }
   for (const item of manualItems) {
+    const safeUrl = safeScriptUrl(item.officialUrl);
+    if (!safeUrl) continue;
     taskObjects.push(
-      `@{ Kind='url'; Label='Resmi Site Ac: ${escapeSingleQuotedPs(item.name)}'; Detail='${escapeSingleQuotedPs(item.officialUrl)}'; Id=''; Url='${escapeSingleQuotedPs(item.officialUrl)}'; Cmd='' }`
+      `@{ Kind='url'; Label='Resmi Site Ac: ${escapeSingleQuotedPs(item.name)}'; Detail='${escapeSingleQuotedPs(safeUrl)}'; Id=''; Url='${escapeSingleQuotedPs(safeUrl)}'; Cmd='' }`
     );
   }
   if (options.dnsPreset) {
@@ -539,9 +566,9 @@ export function buildStandaloneSetupBat(params: {
     wrappedLines.push(payloadB64.slice(i, i + 72));
   }
 
-  const wingetItems = params.items.filter((i) => Boolean(i.wingetId?.trim()));
+  const wingetItems = params.items.filter((i) => Boolean(safeWingetId(i.wingetId)));
   const manualItems = params.openManualDrivers
-    ? params.items.filter((i) => !i.wingetId?.trim())
+    ? params.items.filter((i) => !safeWingetId(i.wingetId))
     : [];
 
   return [
@@ -571,14 +598,22 @@ export function buildStandaloneSetupBat(params: {
     'echo BILGI: Bu Windows kurulumunda PowerShell bulunamadi.',
     'echo Dogrudan Winget ve resmi site kurulumu baslatiliyor...',
     'echo.',
-    ...wingetItems.flatMap((item) => [
-      `echo Kuruluyor: ${safeCmdText(item.name)}`,
-      `"%WINGET_EXE%" install --id "${item.wingetId}" --exact --silent --accept-package-agreements --accept-source-agreements`,
-    ]),
-    ...manualItems.flatMap((item) => [
-      `echo Resmi site aciliyor: ${safeCmdText(item.name)}`,
-      `start "" "${item.officialUrl.replace(/%/g, '%%')}"`,
-    ]),
+    ...wingetItems.flatMap((item) => {
+      const wgId = safeWingetId(item.wingetId);
+      if (!wgId) return [];
+      return [
+        `echo Kuruluyor: ${safeCmdText(item.name)}`,
+        `"%WINGET_EXE%" install --id "${wgId}" --exact --silent --accept-package-agreements --accept-source-agreements`,
+      ];
+    }),
+    ...manualItems.flatMap((item) => {
+      const url = safeScriptUrl(item.officialUrl);
+      if (!url) return [];
+      return [
+        `echo Resmi site aciliyor: ${safeCmdText(item.name)}`,
+        `start "" "${safeCmdText(url)}"`,
+      ];
+    }),
     'echo.',
     'echo Islem tamamlandi. DNS ve optimizasyon adimlari icin PowerShell gereklidir.',
     'pause',

@@ -160,10 +160,11 @@ export interface AppUpdateInfo {
   assetName?: string;
   assetSize?: number;
   downloadUrl?: string;
+  updateMode?: 'in-app' | 'portable' | 'silent-setup';
 }
 
 export interface UpdateProgressPayload {
-  stage: 'downloading' | 'verifying' | 'launching' | 'error';
+  stage: 'downloading' | 'verifying' | 'applying' | 'launching' | 'error';
   percent: number;
   receivedBytes: number;
   totalBytes: number;

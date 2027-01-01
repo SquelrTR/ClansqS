@@ -34,12 +34,22 @@ jobs:
       - name: Package Windows Setup (.exe)
         run: npx electron-builder --config electron-builder.json --win --x64 --publish never
 
-      - name: Upload EXE installers as artifact
+      - name: Package In-App OTA Update Bundle (.zip)
+        shell: pwsh
+        run: |
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $asar = "release\win-unpacked\resources\app.asar"
+          if (Test-Path $asar) {
+            Compress-Archive -Path $asar -DestinationPath "release\Kurulum-Pro-Update-$ver.zip" -Force
+          }
+
+      - name: Upload EXE installers and OTA bundle as artifact
         uses: actions/upload-artifact@v4
         with:
           name: Kurulum-Pro-Windows-EXE
           path: |
             release/*.exe
+            release/*.zip
 
       - name: Publish GitHub Release on version tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -48,4 +58,5 @@ jobs:
           files: |
             release/*.exe
             release/*.blockmap
+            release/*.zip
           generate_release_notes: true

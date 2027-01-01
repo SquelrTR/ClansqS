@@ -49,12 +49,12 @@ export function ChecklistView({
   return (
     <div className="space-y-6 animate-view-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-[#f4f6fa]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 hairline-b">
+        <div className="space-y-1">
+          <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
             Format Sonrası Kontrol Listesi
           </h1>
-          <p className="text-sm text-[#9ba4b5] max-w-2xl">
+          <p className="text-sm text-[#98989d] max-w-2xl">
             BIOS ayarlarından sistem geri yükleme noktasına kadar format sonrası hiçbir kritik adımı atlamayın.
           </p>
         </div>
@@ -63,7 +63,7 @@ export function ChecklistView({
           <button
             type="button"
             onClick={onResetProgress}
-            className="h-9 px-3.5 rounded-xl bg-[#1a1f28] hover:bg-[#222834] text-xs font-medium text-[#d1d1d6] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+            className="h-9 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             İşaretleri Sıfırla
@@ -71,7 +71,7 @@ export function ChecklistView({
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="h-9 px-4 rounded-full bg-[#3b82f6] hover:bg-[#60a5fa] text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+            className="h-9 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press shadow-[0_8px_20px_-8px_rgba(10,132,255,0.8)]"
           >
             <Plus className="w-3.5 h-3.5" />
             Adım Ekle
@@ -80,16 +80,16 @@ export function ChecklistView({
       </div>
 
       {/* Progress Bar */}
-      <div className="p-6 rounded-2xl bg-[#13161d] hairline space-y-3">
+      <div className="p-6 rounded-[22px] kp-panel space-y-3">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-medium text-[#f4f6fa]">Genel İlerleme</span>
-          <span className="font-mono text-[#9ba4b5] tabular-nums">
+          <span className="font-medium text-[#f5f5f7]">Genel İlerleme</span>
+          <span className="font-mono text-[#98989d] tabular-nums">
             {validCompleted} / {items.length} · %{progressPct}
           </span>
         </div>
         <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
           <div
-            className="h-full rounded-full bg-[#22c55e] transition-all duration-300"
+            className="h-full rounded-full bg-[#30d158] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -99,7 +99,7 @@ export function ChecklistView({
       {showAdd && (
         <form
           onSubmit={handleAdd}
-          className="p-5 rounded-2xl bg-[#13161d] hairline space-y-3 animate-modal-enter"
+          className="p-5 rounded-[22px] kp-panel space-y-3 animate-modal-enter"
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
@@ -108,15 +108,15 @@ export function ChecklistView({
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Adım başlığı (Örn: VPN kur)"
               autoFocus
-              className="sm:col-span-2 h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none"
+              className="sm:col-span-2 h-10 px-4 rounded-full bg-black hairline text-sm text-[#f5f5f7] placeholder:text-[#636366] focus:border-[#0a84ff] focus:outline-none"
             />
             <select
               value={group}
               onChange={(e) => setGroup(e.target.value as ChecklistGroup)}
-              className="h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] focus:border-[#3b82f6] focus:outline-none"
+              className="h-10 px-4 rounded-full bg-black hairline text-sm text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none"
             >
               {GROUPS.map((g) => (
-                <option key={g} value={g} className="bg-[#13161d]">
+                <option key={g} value={g} className="bg-[#141416]">
                   {g}
                 </option>
               ))}
@@ -127,19 +127,19 @@ export function ChecklistView({
             value={detail}
             onChange={(e) => setDetail(e.target.value)}
             placeholder="Kısa açıklama veya hatırlatma notu (isteğe bağlı)"
-            className="w-full h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none"
+            className="w-full h-10 px-4 rounded-full bg-black hairline text-sm text-[#f5f5f7] placeholder:text-[#636366] focus:border-[#0a84ff] focus:outline-none"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="h-9 px-3.5 rounded-xl text-xs font-medium text-[#9ba4b5] hover:text-white"
+              className="h-9 px-4 rounded-full text-xs font-medium text-[#98989d] hover:text-white hover:bg-[#1c1c1e] apple-press"
             >
               Vazgeç
             </button>
             <button
               type="submit"
-              className="h-9 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] text-white text-xs font-medium apple-press"
+              className="h-9 px-5 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold apple-press"
             >
               Listeye Ekle
             </button>
@@ -155,10 +155,10 @@ export function ChecklistView({
           const doneCount = groupItems.filter((i) => completedIds.includes(i.id)).length;
 
           return (
-            <section key={grp} className="rounded-2xl bg-[#13161d] hairline overflow-hidden">
+            <section key={grp} className="rounded-[22px] kp-panel overflow-hidden">
               <div className="px-5 py-4 hairline-b flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#f4f6fa]">{grp}</h2>
-                <span className="text-xs font-mono text-[#6c7587] tabular-nums">
+                <h2 className="text-sm font-semibold text-[#f5f5f7]">{grp}</h2>
+                <span className="text-xs font-mono text-[#636366] tabular-nums">
                   {doneCount}/{groupItems.length}
                 </span>
               </div>
@@ -168,7 +168,7 @@ export function ChecklistView({
                   return (
                     <div
                       key={step.id}
-                      className="px-5 py-4 flex items-start gap-3.5 hover:bg-[#1a1f28] transition-colors"
+                      className="px-5 py-4 flex items-start gap-3.5 hover:bg-white/[0.03] transition-colors"
                     >
                       <button
                         type="button"
@@ -177,11 +177,14 @@ export function ChecklistView({
                         aria-pressed={done}
                         className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors apple-press ${
                           done
-                            ? 'bg-[#22c55e] text-black'
-                            : 'bg-[#222834] text-transparent hover:text-[#9ba4b5]'
+                            ? 'bg-[#30d158] text-black'
+                            : 'bg-[#2c2c2e] text-transparent hover:text-[#98989d]'
                         }`}
                       >
-                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <Check
+                          key={done ? 'done' : 'todo'}
+                          className={`w-3.5 h-3.5 stroke-[2.5] ${done ? 'animate-pop' : ''}`}
+                        />
                       </button>
                       <button
                         type="button"
@@ -190,19 +193,19 @@ export function ChecklistView({
                       >
                         <p
                           className={`text-sm font-medium ${
-                            done ? 'line-through text-[#6c7587]' : 'text-[#f4f6fa]'
+                            done ? 'line-through text-[#636366]' : 'text-[#f5f5f7]'
                           }`}
                         >
                           {step.title}
                         </p>
-                        <p className="text-xs text-[#9ba4b5] leading-relaxed">{step.detail}</p>
+                        <p className="text-xs text-[#98989d] leading-relaxed">{step.detail}</p>
                       </button>
                       {step.isCustom && (
                         <button
                           type="button"
                           onClick={() => onDeleteCustomStep(step.id)}
                           aria-label={`${step.title} sil`}
-                          className="p-1.5 rounded-lg text-[#6c7587] hover:text-[#ef4444] hover:bg-[#222834] shrink-0"
+                          className="p-1.5 rounded-full text-[#636366] hover:text-[#ff453a] hover:bg-[#2c2c2e] shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

@@ -7,32 +7,100 @@ const { execFile, spawn } = require('child_process');
 
 let mainWindow = null;
 
-function resolvePowerShellExe() {
+let cachedWingetPath = null;
+
+function resolveSystemExe(exeName) {
+  if (process.platform !== 'win32') return exeName;
+  const sysRoot = process.env.SystemRoot || 'C:\\Windows';
   const candidates = [
-    path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-    path.join(process.env.SystemRoot || 'C:\\Windows', 'Sysnative', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    path.join(sysRoot, 'System32', exeName),
+    path.join(sysRoot, 'Sysnative', exeName),
+    exeName,
+  ];
+  for (const c of candidates) {
+    if (!path.isAbsolute(c) || fs.existsSync(c)) return c;
+  }
+  return exeName;
+}
+
+function resolvePowerShellExe() {
+  const sysRoot = process.env.SystemRoot || 'C:\\Windows';
+  const candidates = [
+    path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    path.join(sysRoot, 'Sysnative', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe'),
     'powershell.exe',
     'pwsh.exe',
   ];
   for (const candidate of candidates) {
-    if (path.isAbsolute(candidate)) {
-      if (fs.existsSync(candidate)) return candidate;
-    } else {
+    if (!path.isAbsolute(candidate) || fs.existsSync(candidate)) {
       return candidate;
     }
   }
   return 'powershell.exe';
 }
 
-function resolveWingetExe() {
-  const localApp = process.env.LOCALAPPDATA || '';
-  const candidate = path.join(localApp, 'Microsoft', 'WindowsApps', 'winget.exe');
-  if (localApp && fs.existsSync(candidate)) return candidate;
-  return 'winget.exe';
+function buildSafeEnv(extra = {}) {
+  const env = { ...process.env, ...extra, LANG: 'en_US.UTF-8' };
+  if (process.platform === 'win32') {
+    const sysRoot = process.env.SystemRoot || 'C:\\Windows';
+    const localApp = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'Path';
+    const extraPaths = [
+      path.join(sysRoot, 'System32'),
+      sysRoot,
+      path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0'),
+      path.join(localApp, 'Microsoft', 'WindowsApps'),
+    ];
+    const existing = env[pathKey] || '';
+    env[pathKey] = [...extraPaths, existing].filter(Boolean).join(';');
+  }
+  return env;
 }
 
-function runCommandAsync(exe, args, timeoutMs = 120000) {
+function pathExistsOrReparse(targetPath) {
+  if (!targetPath) return false;
+  try {
+    fs.lstatSync(targetPath);
+    return true;
+  } catch {
+    return fs.existsSync(targetPath);
+  }
+}
+
+function findWingetInFilesystem() {
+  const localApp = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const homeLocalApp = path.join(os.homedir(), 'AppData', 'Local');
+  const aliasCandidates = [
+    path.join(localApp, 'Microsoft', 'WindowsApps', 'winget.exe'),
+    path.join(homeLocalApp, 'Microsoft', 'WindowsApps', 'winget.exe'),
+  ];
+  for (const candidate of aliasCandidates) {
+    if (pathExistsOrReparse(candidate)) return candidate;
+  }
+
+  // Direct WindowsApps package binary lookup (avoids App Execution Alias quirks)
+  const pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const winAppsDir = path.join(pf, 'WindowsApps');
+  try {
+    if (fs.existsSync(winAppsDir)) {
+      const dirs = fs
+        .readdirSync(winAppsDir)
+        .filter((d) => /^Microsoft\.DesktopAppInstaller_.*_(x64|neutral|arm64)__8wekyb3d8bbwe$/i.test(d))
+        .sort()
+        .reverse();
+      for (const dir of dirs) {
+        const exe = path.join(winAppsDir, dir, 'winget.exe');
+        if (pathExistsOrReparse(exe)) return exe;
+      }
+    }
+  } catch {
+    // WindowsApps listing may require elevation; fallback to PowerShell lookup below
+  }
+  return null;
+}
+
+function runCommandAsync(exe, args, timeoutMs = 120000, extraEnv = {}) {
   return new Promise((resolve) => {
     execFile(
       exe,
@@ -41,18 +109,131 @@ function runCommandAsync(exe, args, timeoutMs = 120000) {
         windowsHide: true,
         timeout: timeoutMs,
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, LANG: 'en_US.UTF-8' },
+        env: buildSafeEnv(extraEnv),
       },
       (error, stdout, stderr) => {
+        const errMsg = error ? error.message || '' : '';
+        const isEnoent = Boolean(error && (error.code === 'ENOENT' || /ENOENT/i.test(errMsg)));
         resolve({
           ok: !error,
-          code: error && typeof error.code === 'number' ? error.code : error ? 1 : 0,
+          code: error && typeof error.code === 'number' ? error.code : isEnoent ? 9009 : error ? 1 : 0,
+          enoent: isEnoent,
           stdout: String(stdout || '').trim(),
-          stderr: String(stderr || (error ? error.message : '')).trim(),
+          stderr: String(stderr || errMsg).trim(),
         });
       }
     );
   });
+}
+
+async function resolveWingetExeAsync() {
+  if (cachedWingetPath && pathExistsOrReparse(cachedWingetPath)) {
+    return cachedWingetPath;
+  }
+  const fsFound = findWingetInFilesystem();
+  if (fsFound) {
+    cachedWingetPath = fsFound;
+    return fsFound;
+  }
+  if (process.platform === 'win32') {
+    const psExe = resolvePowerShellExe();
+    const ps = `
+      $w = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source;
+      if (-not $w) {
+        $pkg = Get-AppxPackage -Name Microsoft.DesktopAppInstaller -ErrorAction SilentlyContinue | Select-Object -First 1;
+        if ($pkg -and $pkg.InstallLocation) {
+          $cand = Join-Path $pkg.InstallLocation 'winget.exe';
+          if (Test-Path -LiteralPath $cand) { $w = $cand }
+        }
+      }
+      if (-not $w) {
+        $cand2 = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps\\winget.exe';
+        if (Test-Path -LiteralPath $cand2) { $w = $cand2 }
+      }
+      if ($w) { Write-Output $w }
+    `;
+    const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 10000);
+    if (res.ok && res.stdout) {
+      const resolved = res.stdout.split(/\r?\n/)[0].trim();
+      if (resolved) {
+        cachedWingetPath = resolved;
+        return resolved;
+      }
+    }
+  }
+  return null;
+}
+
+async function runWingetCommand(args, timeoutMs = 180000) {
+  if (process.platform !== 'win32') {
+    return { ok: false, code: 1, stdout: '', stderr: 'Winget yalnızca Windows üzerinde çalışır.' };
+  }
+  const wingetExe = await resolveWingetExeAsync();
+  if (wingetExe) {
+    const direct = await runCommandAsync(wingetExe, args, timeoutMs);
+    const aliasBlocked =
+      direct.enoent ||
+      /ENOENT|EACCES|EINVAL|UNKNOWN|cannot be accessed|erişilemiyor|is not recognized|tanınmıyor/i.test(
+        direct.stderr || ''
+      );
+    if (direct.ok || !aliasBlocked) return direct;
+    cachedWingetPath = null;
+  }
+
+  // Fallback through PowerShell which resolves WindowsApps aliases & Appx locations natively
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
+    $OutputEncoding = [System.Text.Encoding]::UTF8;
+    $argsList = @($env:KP_WG_ARGS | ConvertFrom-Json);
+    $w = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source;
+    if (-not $w) {
+      $candLocal = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps\\winget.exe';
+      if (Test-Path -LiteralPath $candLocal) { $w = $candLocal }
+    }
+    if (-not $w) {
+      $pkg = Get-AppxPackage -Name Microsoft.DesktopAppInstaller -ErrorAction SilentlyContinue | Select-Object -First 1;
+      if ($pkg -and $pkg.InstallLocation) {
+        $candPkg = Join-Path $pkg.InstallLocation 'winget.exe';
+        if (Test-Path -LiteralPath $candPkg) { $w = $candPkg }
+      }
+    }
+    if (-not $w) { exit 9009 }
+    & $w @argsList
+    exit $LASTEXITCODE
+  `;
+  const psRes = await runCommandAsync(
+    psExe,
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+    timeoutMs,
+    { KP_WG_ARGS: JSON.stringify(args) }
+  );
+
+  const psMissing =
+    psRes.code === 9009 ||
+    psRes.enoent ||
+    /not recognized|tanınmıyor|cannot be found|bulunamıyor/i.test(psRes.stderr || '');
+
+  if (psMissing) {
+    cachedWingetPath = null;
+    return {
+      ok: false,
+      code: 9009,
+      wingetMissing: true,
+      stdout: '',
+      stderr: 'Winget (Uygulama Yükleyicisi) bu Windows sisteminde bulunamadı veya devre dışı.',
+    };
+  }
+  return psRes;
+}
+
+function stripAnsiAndSpinners(raw) {
+  return String(raw || '')
+    .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+    .replace(/[\r]+/g, '\n')
+    .split('\n')
+    .filter((l) => !/^\s*[-\\|/█▒░]+\s*$/.test(l))
+    .join('\n');
 }
 
 function compareSemver(a, b) {
@@ -68,9 +249,27 @@ function compareSemver(a, b) {
   return 0;
 }
 
+function isAllowedGitHubApiHost(urlStr) {
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== 'https:') return false;
+    return (
+      parsed.hostname === 'api.github.com' ||
+      parsed.hostname === 'github.com' ||
+      parsed.hostname === 'objects.githubusercontent.com' ||
+      parsed.hostname.endsWith('.githubusercontent.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function fetchJsonHttps(url, redirectCount = 0) {
   return new Promise((resolve, reject) => {
     if (redirectCount > 5) return reject(new Error('Çok fazla yönlendirme.'));
+    if (!isAllowedGitHubApiHost(url)) {
+      return reject(new Error('Güvenilmeyen API adresi reddedildi.'));
+    }
     const req = https.get(
       url,
       {
@@ -83,7 +282,8 @@ function fetchJsonHttps(url, redirectCount = 0) {
       (res) => {
         if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
           res.resume();
-          return fetchJsonHttps(res.headers.location, redirectCount + 1).then(resolve, reject);
+          const nextUrl = new URL(res.headers.location, url).toString();
+          return fetchJsonHttps(nextUrl, redirectCount + 1).then(resolve, reject);
         }
         let body = '';
         res.setEncoding('utf8');
@@ -197,9 +397,8 @@ function downloadFileWithProgress(url, destPath, onProgress, redirectCount = 0) 
 }
 
 function parseWingetUpgradeTable(rawStdout) {
-  const lines = String(rawStdout || '')
-    .split(/\r?\n/)
-    .map((l) => l.replace(/\r/g, ''));
+  const cleaned = stripAnsiAndSpinners(rawStdout);
+  const lines = cleaned.split(/\n/);
 
   const sepIdx = lines.findIndex((l) => /^-{10,}$/.test(l.trim()));
   if (sepIdx <= 0) return [];
@@ -217,7 +416,7 @@ function parseWingetUpgradeTable(rawStdout) {
   for (let i = sepIdx + 1; i < lines.length; i += 1) {
     const line = lines[i];
     if (!line.trim()) continue;
-    // Stop at summary lines such as "4 upgrades available."
+    // Stop at summary lines such as "4 upgrades available." or "4 yükseltme kullanılabilir."
     if (cols[1].start >= line.length) break;
 
     const getSlice = (idx) => {
@@ -233,7 +432,7 @@ function parseWingetUpgradeTable(rawStdout) {
     const availableVersion = getSlice(3);
     const source = cols.length >= 5 ? getSlice(4) : 'winget';
 
-    if (!id || !/^[A-Za-z0-9._+-]+$/.test(id)) continue;
+    if (!id || id.includes('…') || !/^[A-Za-z0-9._+-]+$/.test(id)) continue;
     if (!availableVersion) continue;
 
     items.push({
@@ -263,7 +462,7 @@ function createWindow() {
       ? {
           titleBarStyle: 'hidden',
           titleBarOverlay: {
-            color: '#0b0b0d',
+            color: '#000000',
             symbolColor: '#f5f5f7',
             height: 36,
           },
@@ -283,13 +482,34 @@ function createWindow() {
 
   // External links always open safely in user's default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) {
-      shell.openExternal(url);
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {
+      // Ignore malformed URLs
     }
     return { action: 'deny' };
   });
 
   const devUrl = process.env.ELECTRON_START_URL;
+  const allowedOrigin = devUrl ? new URL(devUrl).origin : null;
+
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      if (allowedOrigin && parsed.origin === allowedOrigin) return;
+      if (!allowedOrigin && parsed.protocol === 'file:') return;
+      event.preventDefault();
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   if (devUrl) {
     mainWindow.loadURL(devUrl);
   } else {
@@ -326,11 +546,19 @@ ipcMain.handle('kp:get-app-version', async () => app.getVersion());
 
 // IPC: Open official external website safely
 ipcMain.handle('kp:open-external', async (_event, url) => {
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+  if (typeof url !== 'string' || !url.trim()) {
     return { ok: false, error: 'Geçersiz bağlantı.' };
   }
-  await shell.openExternal(url);
-  return { ok: true };
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { ok: false, error: 'Yalnızca HTTP/HTTPS bağlantıları açılabilir.' };
+    }
+    await shell.openExternal(parsed.toString());
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Geçersiz bağlantı biçimi.' };
+  }
 });
 
 // IPC: Real Windows / OS System Specifications
@@ -388,12 +616,7 @@ ipcMain.handle('kp:install-winget', async (_event, wingetId) => {
   if (typeof wingetId !== 'string' || !/^[A-Za-z0-9._+-]+$/.test(wingetId)) {
     return { ok: false, code: 1, stdout: '', stderr: 'Geçersiz Winget paket kimliği.' };
   }
-  if (process.platform !== 'win32') {
-    return { ok: false, code: 1, stdout: '', stderr: 'Winget yalnızca Windows üzerinde çalışır.' };
-  }
-  const wingetExe = resolveWingetExe();
-  return runCommandAsync(
-    wingetExe,
+  const res = await runWingetCommand(
     [
       'install',
       '--id',
@@ -405,24 +628,109 @@ ipcMain.handle('kp:install-winget', async (_event, wingetId) => {
     ],
     300000
   );
+  const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
+  if (
+    !res.ok &&
+    (/already installed|zaten yüklü|no applicable upgrade|newer package version|mevcut bir paket zaten yüklü/i.test(combined) ||
+      res.code === -1978335189)
+  ) {
+    return { ...res, ok: true, alreadyInstalled: true };
+  }
+  return res;
+});
+
+// IPC: Auto-register or install Microsoft Winget (App Installer)
+ipcMain.handle('kp:install-winget-cli', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
+  }
+  const psExe = resolvePowerShellExe();
+
+  // 1) Try re-registering existing provisioned DesktopAppInstaller first (instant, offline)
+  const regRes = await runCommandAsync(
+    psExe,
+    [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      `Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop`,
+    ],
+    45000
+  );
+  if (regRes.ok) {
+    cachedWingetPath = null;
+    const found = await resolveWingetExeAsync();
+    if (found) return { ok: true, method: 'register' };
+  }
+
+  // 2) Download official Microsoft.DesktopAppInstaller msixbundle from winget-cli GitHub releases
+  try {
+    const release = await fetchJsonHttps('https://api.github.com/repos/microsoft/winget-cli/releases/latest');
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const bundleAsset = assets.find((a) => /\.msixbundle$/i.test(String(a.name || '')));
+    if (!bundleAsset || !bundleAsset.browser_download_url) {
+      throw new Error('Resmi Winget paketi bulunamadı.');
+    }
+    const bundlePath = path.join(os.tmpdir(), 'Microsoft.DesktopAppInstaller.msixbundle');
+    await downloadFileWithProgress(bundleAsset.browser_download_url, bundlePath, () => {});
+    const installRes = await runCommandAsync(
+      psExe,
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        `Add-AppxPackage -Path $env:KP_WG_BUNDLE -ErrorAction Stop`,
+      ],
+      180000,
+      { KP_WG_BUNDLE: bundlePath }
+    );
+    try { fs.unlinkSync(bundlePath); } catch {}
+    if (!installRes.ok) {
+      return {
+        ok: false,
+        error: installRes.stderr || 'Winget paketi kurulamadı. Microsoft Store üzerinden "Uygulama Yükleyicisi"ni güncelleyin.',
+      };
+    }
+    cachedWingetPath = null;
+    return { ok: true, method: 'download' };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err && err.message ? err.message : 'Winget indirilemedi.',
+    };
+  }
 });
 
 // IPC: Check outdated apps via Winget
 ipcMain.handle('kp:check-winget-updates', async () => {
-  if (process.platform !== 'win32') {
-    return { ok: false, error: 'Winget yalnızca Windows üzerinde çalışır.', items: [] };
-  }
-  const wingetExe = resolveWingetExe();
-  const res = await runCommandAsync(
-    wingetExe,
+  const res = await runWingetCommand(
     ['upgrade', '--include-unknown', '--accept-source-agreements', '--disable-interactivity'],
     90000
   );
+  if (res.wingetMissing) {
+    return {
+      ok: false,
+      wingetMissing: true,
+      error: res.stderr,
+      items: [],
+    };
+  }
+  const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
   const items = parseWingetUpgradeTable(res.stdout);
+  if (
+    items.length === 0 &&
+    /no applicable upgrade|no available upgrade|yükseltme bulunamadı|güncelleme bulunamadı|no installed package found matching/i.test(
+      combined
+    )
+  ) {
+    return { ok: true, items: [], rawOutput: res.stdout };
+  }
   if (!res.ok && items.length === 0) {
     return {
       ok: false,
-      error: res.stderr || res.stdout || 'Winget çalıştırılamadı.',
+      error: stripAnsiAndSpinners(res.stderr || res.stdout) || 'Winget çalıştırılamadı.',
       items: [],
       rawOutput: res.stdout,
     };
@@ -435,12 +743,7 @@ ipcMain.handle('kp:upgrade-winget', async (_event, wingetId) => {
   if (typeof wingetId !== 'string' || !/^[A-Za-z0-9._+-]+$/.test(wingetId)) {
     return { ok: false, code: 1, stdout: '', stderr: 'Geçersiz Winget paket kimliği.' };
   }
-  if (process.platform !== 'win32') {
-    return { ok: false, code: 1, stdout: '', stderr: 'Winget yalnızca Windows üzerinde çalışır.' };
-  }
-  const wingetExe = resolveWingetExe();
-  return runCommandAsync(
-    wingetExe,
+  return runWingetCommand(
     [
       'upgrade',
       '--id',
@@ -456,19 +759,8 @@ ipcMain.handle('kp:upgrade-winget', async (_event, wingetId) => {
 
 // IPC: Upgrade all outdated Winget packages
 ipcMain.handle('kp:upgrade-all-winget', async () => {
-  if (process.platform !== 'win32') {
-    return { ok: false, code: 1, stdout: '', stderr: 'Winget yalnızca Windows üzerinde çalışır.' };
-  }
-  const wingetExe = resolveWingetExe();
-  return runCommandAsync(
-    wingetExe,
-    [
-      'upgrade',
-      '--all',
-      '--silent',
-      '--accept-package-agreements',
-      '--accept-source-agreements',
-    ],
+  return runWingetCommand(
+    ['upgrade', '--all', '--silent', '--accept-package-agreements', '--accept-source-agreements'],
     600000
   );
 });
@@ -542,16 +834,14 @@ ipcMain.handle('kp:get-live-metrics', async () => {
 
 // IPC: List installed Winget package IDs to auto-mark catalog items
 ipcMain.handle('kp:list-installed-winget', async () => {
-  if (process.platform !== 'win32') {
-    return { ok: false, error: 'Winget yalnızca Windows üzerinde çalışır.', ids: [] };
-  }
-  const wingetExe = resolveWingetExe();
-  const res = await runCommandAsync(
-    wingetExe,
+  const res = await runWingetCommand(
     ['list', '--accept-source-agreements', '--disable-interactivity'],
     90000
   );
-  const lines = String(res.stdout || '').split(/\r?\n/).map((l) => l.replace(/\r/g, ''));
+  if (res.wingetMissing) {
+    return { ok: false, wingetMissing: true, error: res.stderr, ids: [] };
+  }
+  const lines = stripAnsiAndSpinners(res.stdout || '').split(/\n/);
   const sepIdx = lines.findIndex((l) => /^-{10,}$/.test(l.trim()));
   if (sepIdx <= 0) {
     return { ok: false, error: res.stderr || 'Yüklü paket listesi okunamadı.', ids: [] };
@@ -677,7 +967,7 @@ ipcMain.handle('kp:toggle-startup-item', async (_event, name, scope, enable) => 
   });
 });
 
-// IPC: Check Kurulum Pro self-update from GitHub Releases
+// IPC: Check Kurulum Pro self-update from GitHub Releases (prefers lightweight OTA zip bundle)
 ipcMain.handle('kp:check-app-update', async (_event, repoSlug) => {
   const currentVersion = app.getVersion();
   const slug = String(repoSlug || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
@@ -692,9 +982,33 @@ ipcMain.handle('kp:check-app-update', async (_event, repoSlug) => {
     const release = await fetchJsonHttps(`https://api.github.com/repos/${slug}/releases/latest`);
     const latestVersion = String(release.tag_name || '').replace(/^v/i, '').trim();
     const assets = Array.isArray(release.assets) ? release.assets : [];
+
+    const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
+    const asarExists = fs.existsSync(path.join(process.resourcesPath || '', 'app.asar'));
+
+    const otaZipAsset = assets.find((a) => /update.*\.zip$/i.test(String(a.name || '')));
+    const portableAsset = assets.find((a) => /portable.*\.exe$/i.test(String(a.name || '')));
     const setupAsset =
       assets.find((a) => /setup.*\.exe$/i.test(String(a.name || ''))) ||
       assets.find((a) => /\.exe$/i.test(String(a.name || '')));
+
+    let chosenAsset = null;
+    let updateMode = 'silent-setup';
+
+    if (!isPortable && asarExists && otaZipAsset) {
+      chosenAsset = otaZipAsset;
+      updateMode = 'in-app';
+    } else if (isPortable && portableAsset) {
+      chosenAsset = portableAsset;
+      updateMode = 'portable';
+    } else if (setupAsset) {
+      chosenAsset = setupAsset;
+      updateMode = 'silent-setup';
+    } else if (otaZipAsset && asarExists) {
+      chosenAsset = otaZipAsset;
+      updateMode = 'in-app';
+    }
+
     const hasUpdate = Boolean(latestVersion) && compareSemver(latestVersion, currentVersion) > 0;
     return {
       ok: true,
@@ -705,9 +1019,10 @@ ipcMain.handle('kp:check-app-update', async (_event, repoSlug) => {
       releaseNotes: String(release.body || '').trim(),
       publishedAt: release.published_at || '',
       htmlUrl: release.html_url || '',
-      assetName: setupAsset?.name || '',
-      assetSize: setupAsset?.size || 0,
-      downloadUrl: setupAsset?.browser_download_url || '',
+      assetName: chosenAsset?.name || '',
+      assetSize: chosenAsset?.size || 0,
+      downloadUrl: chosenAsset?.browser_download_url || '',
+      updateMode,
     };
   } catch (err) {
     return {
@@ -718,7 +1033,7 @@ ipcMain.handle('kp:check-app-update', async (_event, repoSlug) => {
   }
 });
 
-// IPC: Download Setup EXE from GitHub Releases and launch installer
+// IPC: True in-app OTA update (hot-swaps app.asar OR updates portable / silent setup /S without wizard!)
 ipcMain.handle('kp:download-and-install-update', async (event, downloadUrl, fileName) => {
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Otomatik kurulum yalnızca Windows üzerinde çalışır.' };
@@ -726,11 +1041,20 @@ ipcMain.handle('kp:download-and-install-update', async (event, downloadUrl, file
   if (!isAllowedUpdateHost(downloadUrl)) {
     return { ok: false, error: 'Geçersiz güncelleme bağlantısı.' };
   }
-  const safeName = path.basename(String(fileName || 'Kurulum-Pro-Setup.exe')).replace(/[^A-Za-z0-9._-]/g, '_');
-  if (!safeName.toLowerCase().endsWith('.exe')) {
-    return { ok: false, error: 'İndirilen dosya bir Windows kurulum dosyası (.exe) değil.' };
+  const rawName = path.basename(String(fileName || 'Kurulum-Pro-Update.zip')).replace(/[^A-Za-z0-9._-]/g, '_');
+  const lower = rawName.toLowerCase();
+  const isZip = lower.endsWith('.zip');
+  const isExe = lower.endsWith('.exe');
+  if (!isZip && !isExe) {
+    return { ok: false, error: 'Geçersiz güncelleme paketi biçimi (.zip veya .exe bekleniyor).' };
   }
-  const destPath = path.join(os.tmpdir(), safeName);
+
+  const workDir = path.join(os.tmpdir(), 'kurulum-pro-selfupdate');
+  try {
+    fs.mkdirSync(workDir, { recursive: true });
+  } catch {}
+
+  const destPath = path.join(workDir, rawName);
   const sendProgress = (payload) => {
     try {
       event.sender.send('kp:update-progress', payload);
@@ -743,19 +1067,149 @@ ipcMain.handle('kp:download-and-install-update', async (event, downloadUrl, file
     await downloadFileWithProgress(downloadUrl, destPath, sendProgress);
     sendProgress({ stage: 'verifying', percent: 100, receivedBytes: 0, totalBytes: 0 });
     const stat = fs.statSync(destPath);
-    if (stat.size < 1024 * 100) {
+    if (stat.size < 1024 * 80) {
       fs.unlink(destPath, () => {});
-      throw new Error('İndirilen güncelleme dosyası eksik veya bozuk görünüyor.');
+      throw new Error('İndirilen güncelleme paketi eksik veya bozuk görünüyor.');
     }
+
+    const psExe = resolvePowerShellExe();
+    const pid = process.pid;
+
+    if (isZip) {
+      // Mode 1: Pure In-App OTA app.asar swap (zero setup wizard, zero .exe launch!)
+      const targetAsar = path.join(process.resourcesPath || '', 'app.asar');
+      if (!fs.existsSync(targetAsar)) {
+        throw new Error('Bu kurulum biçiminde yerinde app.asar paketi bulunamadı.');
+      }
+      sendProgress({ stage: 'applying', percent: 100, receivedBytes: stat.size, totalBytes: stat.size });
+      const extractDir = path.join(workDir, 'extracted');
+      try { fs.rmSync(extractDir, { recursive: true, force: true }); } catch {}
+      fs.mkdirSync(extractDir, { recursive: true });
+
+      const expandRes = await runCommandAsync(
+        psExe,
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          'Expand-Archive -LiteralPath $env:KP_ZIP -DestinationPath $env:KP_DEST -Force',
+        ],
+        60000,
+        { KP_ZIP: destPath, KP_DEST: extractDir }
+      );
+      const newAsar = path.join(extractDir, 'app.asar');
+      if (!expandRes.ok || !fs.existsSync(newAsar) || fs.statSync(newAsar).size < 1024 * 50) {
+        throw new Error('Güncelleme arşivi doğrulanamadı.');
+      }
+
+      const relaunchExe = process.execPath;
+      const scriptPath = path.join(workDir, 'apply-ota.ps1');
+      const psApply = [
+        `$targetPid = ${pid}`,
+        `$src = $env:KP_NEW_ASAR`,
+        `$dst = $env:KP_TARGET_ASAR`,
+        `$exe = $env:KP_RELAUNCH_EXE`,
+        `try { Wait-Process -Id $targetPid -Timeout 15 -ErrorAction SilentlyContinue } catch {}`,
+        `Start-Sleep -Milliseconds 350`,
+        `$copied = $false`,
+        `for ($i = 0; $i -lt 15; $i++) {`,
+        `  try { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; $copied = $true; break } catch { Start-Sleep -Milliseconds 350 }`,
+        `}`,
+        `if ($copied) { Start-Process -FilePath $exe }`,
+      ].join('\r\n');
+      fs.writeFileSync(scriptPath, psApply, 'utf8');
+
+      sendProgress({ stage: 'launching', percent: 100, receivedBytes: stat.size, totalBytes: stat.size });
+      const child = spawn(
+        psExe,
+        ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+        {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+          env: {
+            ...buildSafeEnv(),
+            KP_NEW_ASAR: newAsar,
+            KP_TARGET_ASAR: targetAsar,
+            KP_RELAUNCH_EXE: relaunchExe,
+          },
+        }
+      );
+      child.unref();
+      setTimeout(() => app.quit(), 450);
+      return { ok: true };
+    }
+
+    const portableTarget = process.env.PORTABLE_EXECUTABLE_FILE || '';
+    const isPortableSelfReplace = Boolean(portableTarget) && /portable/i.test(rawName);
+    const scriptPath = path.join(workDir, 'apply-update.ps1');
+
+    if (isPortableSelfReplace) {
+      // Mode 2: Portable EXE in-place swap + immediate relaunch
+      sendProgress({ stage: 'applying', percent: 100, receivedBytes: stat.size, totalBytes: stat.size });
+      const psPortable = [
+        `$targetPid = ${pid}`,
+        `$src = $env:KP_NEW_EXE`,
+        `$dst = $env:KP_PORTABLE_EXE`,
+        `try { Wait-Process -Id $targetPid -Timeout 15 -ErrorAction SilentlyContinue } catch {}`,
+        `Start-Sleep -Milliseconds 400`,
+        `for ($i = 0; $i -lt 15; $i++) {`,
+        `  try { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; Start-Process -FilePath $dst; break } catch { Start-Sleep -Milliseconds 350 }`,
+        `}`,
+      ].join('\r\n');
+      fs.writeFileSync(scriptPath, psPortable, 'utf8');
+
+      sendProgress({ stage: 'launching', percent: 100, receivedBytes: stat.size, totalBytes: stat.size });
+      const child = spawn(
+        psExe,
+        ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+        {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+          env: {
+            ...buildSafeEnv(),
+            KP_NEW_EXE: destPath,
+            KP_PORTABLE_EXE: portableTarget,
+          },
+        }
+      );
+      child.unref();
+      setTimeout(() => app.quit(), 450);
+      return { ok: true };
+    }
+
+    // Mode 3: Fallback silent NSIS update (/S flag -> zero wizard UI) + automatic relaunch
+    sendProgress({ stage: 'applying', percent: 100, receivedBytes: stat.size, totalBytes: stat.size });
+    const psSilent = [
+      `$targetPid = ${pid}`,
+      `$setup = $env:KP_SETUP_EXE`,
+      `$relaunch = $env:KP_RELAUNCH_EXE`,
+      `try { Wait-Process -Id $targetPid -Timeout 15 -ErrorAction SilentlyContinue } catch {}`,
+      `Start-Sleep -Milliseconds 350`,
+      `$p = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru -Wait`,
+      `if ($relaunch -and (Test-Path -LiteralPath $relaunch)) { Start-Process -FilePath $relaunch }`,
+    ].join('\r\n');
+    fs.writeFileSync(scriptPath, psSilent, 'utf8');
+
     sendProgress({ stage: 'launching', percent: 100, receivedBytes: stat.size, totalBytes: stat.size });
-    const child = spawn(destPath, [], {
-      detached: true,
-      stdio: 'ignore',
-    });
+    const child = spawn(
+      psExe,
+      ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+      {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: {
+          ...buildSafeEnv(),
+          KP_SETUP_EXE: destPath,
+          KP_RELAUNCH_EXE: process.execPath,
+        },
+      }
+    );
     child.unref();
-    setTimeout(() => {
-      app.quit();
-    }, 900);
+    setTimeout(() => app.quit(), 450);
     return { ok: true };
   } catch (err) {
     sendProgress({
@@ -778,9 +1232,10 @@ ipcMain.handle('kp:run-powershell', async (_event, command) => {
     return { ok: false, code: 1, stdout: '', stderr: 'PowerShell yalnızca Windows üzerinde çalışır.' };
   }
   const psExe = resolvePowerShellExe();
+  const wrapped = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8;\n${command}`;
   return runCommandAsync(
     psExe,
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command],
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', wrapped],
     180000
   );
 });
@@ -1207,11 +1662,10 @@ ipcMain.handle('kp:run-ping-test', async () => {
   return { ok: true, results };
 });
 
-// IPC: List installed Windows programs from Registry Uninstall keys
-ipcMain.handle('kp:list-installed-apps', async () => {
-  if (process.platform !== 'win32') {
-    return { ok: false, error: 'Yüklü program yöneticisi yalnızca Windows üzerinde çalışır.', apps: [] };
-  }
+const allowedUninstallCommands = new Set();
+let lastExportedDriverFolder = null;
+
+async function fetchRegistryUninstallList() {
   const psExe = resolvePowerShellExe();
   const ps = `
     $paths = @(
@@ -1251,13 +1705,27 @@ ipcMain.handle('kp:list-installed-apps', async () => {
   try {
     const parsed = res.stdout ? JSON.parse(res.stdout) : [];
     const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+    allowedUninstallCommands.clear();
+    for (const item of arr) {
+      if (item && typeof item.uninstallString === 'string' && item.uninstallString.trim()) {
+        allowedUninstallCommands.add(item.uninstallString.trim());
+      }
+    }
     return { ok: true, apps: arr };
   } catch {
     return { ok: true, apps: [] };
   }
+}
+
+// IPC: List installed Windows programs from Registry Uninstall keys
+ipcMain.handle('kp:list-installed-apps', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Yüklü program yöneticisi yalnızca Windows üzerinde çalışır.', apps: [] };
+  }
+  return fetchRegistryUninstallList();
 });
 
-// IPC: Launch app uninstaller safely (cmd.exe handles quoted UninstallString syntax reliably)
+// IPC: Launch app uninstaller safely (must match a verified Registry Uninstall entry)
 ipcMain.handle('kp:uninstall-app', async (_event, uninstallString) => {
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
@@ -1265,8 +1733,18 @@ ipcMain.handle('kp:uninstall-app', async (_event, uninstallString) => {
   if (typeof uninstallString !== 'string' || !uninstallString.trim()) {
     return { ok: false, error: 'Geçersiz kaldırma komutu.' };
   }
-  const cmdExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
-  const trimmed = uninstallString.trim();
+  const raw = uninstallString.trim();
+  if (!allowedUninstallCommands.has(raw)) {
+    await fetchRegistryUninstallList();
+  }
+  if (!allowedUninstallCommands.has(raw)) {
+    return { ok: false, error: 'Yalnızca Windows Kayıt Defterinde kayıtlı kaldırma komutları çalıştırılabilir.' };
+  }
+  const cmdExe = resolveSystemExe('cmd.exe');
+  let trimmed = raw;
+  if (/msiexec/i.test(trimmed) && /\s\/I\{/i.test(trimmed)) {
+    trimmed = trimmed.replace(/\s\/I(\{[^}]+\})/i, ' /X$1');
+  }
   return new Promise((resolve) => {
     execFile(
       cmdExe,
@@ -1275,6 +1753,7 @@ ipcMain.handle('kp:uninstall-app', async (_event, uninstallString) => {
         windowsHide: false,
         timeout: 180000,
         windowsVerbatimArguments: true,
+        env: buildSafeEnv(),
       },
       (error, _stdout, stderr) => {
         if (error) {
@@ -1305,10 +1784,11 @@ ipcMain.handle('kp:export-drivers', async () => {
   } catch (err) {
     return { ok: false, error: `Klasör oluşturulamadı: ${err.message}` };
   }
-  const res = await runCommandAsync('pnputil.exe', ['/export-driver', '*', dest], 300000);
+  const res = await runCommandAsync(resolveSystemExe('pnputil.exe'), ['/export-driver', '*', dest], 300000);
   if (!res.ok) {
     return { ok: false, error: res.stderr || res.stdout || 'Sürücü yedekleme başarısız (Yönetici izni gerekir).' };
   }
+  lastExportedDriverFolder = path.resolve(dest);
   return { ok: true, folder: dest, output: res.stdout };
 });
 
@@ -1325,7 +1805,7 @@ ipcMain.handle('kp:restore-drivers', async () => {
     return { ok: false, canceled: true };
   }
   const srcPattern = path.join(picked.filePaths[0], '*.inf');
-  const res = await runCommandAsync('pnputil.exe', ['/add-driver', srcPattern, '/subdirs', '/install'], 300000);
+  const res = await runCommandAsync(resolveSystemExe('pnputil.exe'), ['/add-driver', srcPattern, '/subdirs', '/install'], 300000);
   return {
     ok: res.ok,
     folder: picked.filePaths[0],
@@ -1334,13 +1814,16 @@ ipcMain.handle('kp:restore-drivers', async () => {
   };
 });
 
-// IPC: List saved Wi-Fi profiles and passwords (netsh)
+// IPC: List saved Wi-Fi profiles and passwords (netsh UTF-8 safe)
 ipcMain.handle('kp:get-wifi-profiles', async () => {
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Wi-Fi yedekleme yalnızca Windows üzerinde çalışır.', profiles: [] };
   }
   const psExe = resolvePowerShellExe();
   const ps = `
+    chcp 65001 > $null;
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
+    $OutputEncoding = [System.Text.Encoding]::UTF8;
     $out = @();
     $names = netsh wlan show profiles | Select-String ':\\s+(.+)$' | ForEach-Object { $_.Matches.Groups[1].Value.Trim() } | Where-Object { $_ -ne '' } | Select-Object -Unique;
     foreach ($n in $names) {
@@ -1376,21 +1859,21 @@ ipcMain.handle('kp:get-wifi-profiles', async () => {
   }
 });
 
-// IPC: Generate and parse Windows battery health report
+// IPC: Generate and parse Windows battery health report (English & Turkish Windows)
 ipcMain.handle('kp:get-battery-report', async () => {
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Pil raporu yalnızca Windows üzerinde çalışır.' };
   }
   const reportPath = path.join(os.tmpdir(), 'kurulum-pro-battery-report.html');
-  const res = await runCommandAsync('powercfg.exe', ['/batteryreport', '/output', reportPath], 20000);
+  const res = await runCommandAsync(resolveSystemExe('powercfg.exe'), ['/batteryreport', '/output', reportPath], 20000);
   if (!res.ok || !fs.existsSync(reportPath)) {
     return { ok: false, hasBattery: false, error: 'Bu cihazda pil algılanmadı veya rapor oluşturulamadı.' };
   }
   try {
     const html = fs.readFileSync(reportPath, 'utf8');
-    const designMatch = html.match(/DESIGN CAPACITY[^0-9]*([0-9,.\s]+)\s*mWh/i);
-    const fullMatch = html.match(/FULL CHARGE CAPACITY[^0-9]*([0-9,.\s]+)\s*mWh/i);
-    const cycleMatch = html.match(/CYCLE COUNT[^0-9]*([0-9,.\s]+)/i);
+    const designMatch = html.match(/(?:DESIGN CAPACITY|TASARIM KAPASİTESİ|TASARIM KAPASITESI)[^0-9]*([0-9,.\s]+)\s*mWh/i);
+    const fullMatch = html.match(/(?:FULL CHARGE CAPACITY|TAM ŞARJ KAPASİTESİ|TAM SARJ KAPASITESI)[^0-9]*([0-9,.\s]+)\s*mWh/i);
+    const cycleMatch = html.match(/(?:CYCLE COUNT|DÖNGÜ SAYISI|DONGU SAYISI)[^0-9]*([0-9,.\s]+)/i);
     const parseNum = (m) => (m ? parseInt(m[1].replace(/[^0-9]/g, ''), 10) || 0 : 0);
     const designMwh = parseNum(designMatch);
     const fullMwh = parseNum(fullMatch);
@@ -1414,7 +1897,10 @@ ipcMain.handle('kp:open-path', async (_event, filePath) => {
   if (typeof filePath !== 'string' || !filePath.trim()) return { ok: false };
   const resolved = path.resolve(filePath);
   const tmpDir = path.resolve(os.tmpdir());
-  if (!resolved.startsWith(tmpDir) && !resolved.toLowerCase().includes('kurulumpro')) {
+  const inTmp = resolved.startsWith(tmpDir + path.sep);
+  const isExportedDriverDir =
+    Boolean(lastExportedDriverFolder) && resolved === lastExportedDriverFolder;
+  if (!inTmp && !isExportedDriverDir) {
     return { ok: false, error: 'Güvenlik nedeniyle bu yol açılamadı.' };
   }
   const err = await shell.openPath(resolved);
