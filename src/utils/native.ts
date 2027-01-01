@@ -214,6 +214,9 @@ export interface KurulumNativeBridge {
   getBatteryReport: () => Promise<NativeBatteryReport>;
   openPath: (filePath: string) => Promise<{ ok: boolean; error?: string }>;
   getRecentErrors: () => Promise<{ ok: boolean; error?: string; events: NativeSystemErrorEvent[] }>;
+  completeWizardAndLaunch?: () => Promise<{ ok: boolean }>;
+  openWizardWindow?: () => Promise<{ ok: boolean }>;
+  onWizardApplied?: (callback: () => void) => () => void;
 }
 
 declare global {

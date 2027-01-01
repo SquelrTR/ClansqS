@@ -30,6 +30,13 @@ export type DriverCategory =
 
 export type ItemCategory = AppCategory | DriverCategory;
 
+export type UsageMode = 'gamer' | 'office' | 'home' | 'pro';
+
+export type LicenseKind =
+  | 'Ücretsiz / Açık Kaynak'
+  | 'Freemium / Ücretsiz Sürüm'
+  | 'Lisanslı / Ticari';
+
 export interface CatalogItem {
   id: string;
   name: string;
@@ -40,6 +47,7 @@ export interface CatalogItem {
   officialUrl: string;
   wingetId?: string;
   versionNote?: string;
+  licenseType?: LicenseKind;
   recommended?: boolean;
   isCustom?: boolean;
 }

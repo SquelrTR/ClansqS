@@ -23,6 +23,7 @@ import type { CatalogItem } from '../types';
 import { getNativeBridge } from '../utils/native';
 import { triggerFileDownload } from '../utils/scripts';
 import { collectSystemSnapshot } from '../utils/system';
+import { dispatchGameReaction, InlineMascotPeek } from './GamerMascot';
 
 type TestTab = 'display' | 'gpu' | 'compute' | 'keyboard' | 'mouse' | 'audio' | 'audit';
 type GpuLoadLevel = 'light' | 'medium' | 'heavy';
@@ -31,6 +32,7 @@ type AuditStatus = 'pass' | 'warn' | 'fail';
 interface DiagnosticsViewProps {
   customItems?: CatalogItem[];
   allItems?: CatalogItem[];
+  mascotEnabled?: boolean;
 }
 
 interface DisplayBenchResult {
@@ -227,7 +229,11 @@ function getGradeMeta(score: number | null) {
   };
 }
 
-export function DiagnosticsView({ customItems = [], allItems = [] }: DiagnosticsViewProps) {
+export function DiagnosticsView({
+  customItems = [],
+  allItems = [],
+  mascotEnabled = true,
+}: DiagnosticsViewProps) {
   const nativeBridge = getNativeBridge();
   const [tab, setTab] = useState<TestTab>('display');
   const [suiteRunning, setSuiteRunning] = useState(false);
@@ -721,11 +727,21 @@ export function DiagnosticsView({ customItems = [], allItems = [] }: Diagnostics
   async function handleRunFullSuite() {
     if (suiteRunning) return;
     setSuiteRunning(true);
+    dispatchGameReaction(
+      'Benchmark Modu',
+      'Donanım arenası açıldı! Hz, GPU FPS ve sistem sağlığı test ediliyor.',
+      'sora'
+    );
     try {
       await runDisplayBenchmark();
       await runComputeBenchmark();
       await runGpuBenchmark(gpuLoad);
       await runSecurityAudit();
+      dispatchGameReaction(
+        'PC Karnesi',
+        'Tüm testler tamamlandı! Bakalım sistemin bu sezon hangi rütbeyi aldı?',
+        'lina'
+      );
     } finally {
       setSuiteRunning(false);
     }
@@ -1082,9 +1098,17 @@ export function DiagnosticsView({ customItems = [], allItems = [] }: Diagnostics
             </div>
           </div>
 
-          <p className="text-xs text-[#636366] tabular-nums shrink-0">
-            Tamamlanan: {completedScores.filter((s) => s.score !== null).length} / {completedScores.length} kategori
-          </p>
+          <div className="flex items-center gap-5 shrink-0">
+            <p className="text-xs text-[#636366] tabular-nums">
+              Tamamlanan: {completedScores.filter((s) => s.score !== null).length} / {completedScores.length} kategori
+            </p>
+            <InlineMascotPeek
+              mascot="sora"
+              game="Aim Lab · Benchmark"
+              quote="Ekran Hz ve GPU tepkini ölçüp PC’ne S+ notunu verelim!"
+              enabled={mascotEnabled}
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 pt-4 hairline-t">

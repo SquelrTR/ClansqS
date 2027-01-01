@@ -6,8 +6,54 @@ const https = require('https');
 const { execFile, spawn } = require('child_process');
 
 let mainWindow = null;
-
+let wizardWindow = null;
 let cachedWingetPath = null;
+
+function getWizardStatePath() {
+  return path.join(app.getPath('userData'), 'wizard-install-state.json');
+}
+
+function getExeInstallStamp() {
+  try {
+    const exePath = process.execPath;
+    const st = fs.statSync(exePath);
+    return `${app.getVersion()}::${exePath.toLowerCase()}::${Math.round(st.mtimeMs)}::${st.size}`;
+  } catch {
+    return `${app.getVersion()}::unknown`;
+  }
+}
+
+function hasCompletedWizardForCurrentInstall() {
+  try {
+    const raw = fs.readFileSync(getWizardStatePath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    return Boolean(parsed && parsed.completed === true && parsed.installStamp === getExeInstallStamp());
+  } catch {
+    return false;
+  }
+}
+
+function markWizardCompletedForCurrentInstall() {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(
+      getWizardStatePath(),
+      JSON.stringify(
+        {
+          completed: true,
+          version: app.getVersion(),
+          installStamp: getExeInstallStamp(),
+          completedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+  } catch {
+    // Ignore write failure
+  }
+}
 
 function resolveSystemExe(exeName) {
   if (process.platform !== 'win32') return exeName;
@@ -446,7 +492,44 @@ function parseWingetUpgradeTable(rawStdout) {
   return items;
 }
 
-function createWindow() {
+function wireSafeNavigation(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+    return { action: 'deny' };
+  });
+
+  const devUrl = process.env.ELECTRON_START_URL;
+  const allowedOrigin = devUrl ? new URL(devUrl).origin : null;
+
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      if (allowedOrigin && parsed.origin === allowedOrigin) return;
+      if (!allowedOrigin && parsed.protocol === 'file:') return;
+      event.preventDefault();
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+}
+
+function createWindow(showImmediately = true) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+    return mainWindow;
+  }
+
   const isWin = process.platform === 'win32';
   mainWindow = new BrowserWindow({
     width: 1380,
@@ -477,44 +560,91 @@ function createWindow() {
   });
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
+    if (showImmediately && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    }
   });
 
-  // External links always open safely in user's default browser
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-        shell.openExternal(parsed.toString());
-      }
-    } catch {
-      // Ignore malformed URLs
-    }
-    return { action: 'deny' };
+  mainWindow.on('closed', () => {
+    mainWindow = null;
   });
+
+  wireSafeNavigation(mainWindow);
 
   const devUrl = process.env.ELECTRON_START_URL;
-  const allowedOrigin = devUrl ? new URL(devUrl).origin : null;
-
-  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    try {
-      const parsed = new URL(targetUrl);
-      if (allowedOrigin && parsed.origin === allowedOrigin) return;
-      if (!allowedOrigin && parsed.protocol === 'file:') return;
-      event.preventDefault();
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-        shell.openExternal(parsed.toString());
-      }
-    } catch {
-      event.preventDefault();
-    }
-  });
-
   if (devUrl) {
     mainWindow.loadURL(devUrl);
   } else {
     mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
+
+  return mainWindow;
+}
+
+function createWizardWindow() {
+  if (wizardWindow && !wizardWindow.isDestroyed()) {
+    if (wizardWindow.isMinimized()) wizardWindow.restore();
+    wizardWindow.focus();
+    return wizardWindow;
+  }
+
+  const isWin = process.platform === 'win32';
+  wizardWindow = new BrowserWindow({
+    width: 780,
+    height: 640,
+    minWidth: 680,
+    minHeight: 540,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    center: true,
+    backgroundColor: '#000000',
+    show: false,
+    autoHideMenuBar: true,
+    title: 'Kurulum Pro · Kurulum Sihirbazı',
+    icon: path.join(__dirname, '..', 'public', 'pwa-512x512.png'),
+    ...(isWin
+      ? {
+          titleBarStyle: 'hidden',
+          titleBarOverlay: {
+            color: '#0a0a0c',
+            symbolColor: '#f5f5f7',
+            height: 36,
+          },
+        }
+      : { titleBarStyle: 'hiddenInset' }),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  wizardWindow.once('ready-to-show', () => {
+    if (wizardWindow && !wizardWindow.isDestroyed()) {
+      wizardWindow.show();
+    }
+  });
+
+  wizardWindow.on('closed', () => {
+    wizardWindow = null;
+  });
+
+  wireSafeNavigation(wizardWindow);
+
+  const devUrl = process.env.ELECTRON_START_URL;
+  if (devUrl) {
+    const u = new URL(devUrl);
+    u.searchParams.set('view', 'wizard');
+    wizardWindow.loadURL(u.toString());
+  } else {
+    wizardWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), {
+      query: { view: 'wizard' },
+    });
+  }
+
+  return wizardWindow;
 }
 
 // Single-instance lock so launching Setup / shortcut focuses existing window
@@ -523,22 +653,73 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+    const targetWin =
+      wizardWindow && !wizardWindow.isDestroyed()
+        ? wizardWindow
+        : mainWindow && !mainWindow.isDestroyed()
+          ? mainWindow
+          : null;
+    if (targetWin) {
+      if (targetWin.isMinimized()) targetWin.restore();
+      targetWin.focus();
     }
   });
 
   app.whenReady().then(() => {
-    createWindow();
+    if (!hasCompletedWizardForCurrentInstall()) {
+      createWizardWindow();
+    } else {
+      createWindow();
+    }
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (BrowserWindow.getAllWindows().length === 0) {
+        if (!hasCompletedWizardForCurrentInstall()) {
+          createWizardWindow();
+        } else {
+          createWindow();
+        }
+      }
     });
   });
 }
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+// IPC: Complete Setup Wizard -> persist per-install flag & launch/update main window
+ipcMain.handle('kp:complete-wizard-launch', async () => {
+  markWizardCompletedForCurrentInstall();
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.webContents.send('kp:wizard-applied');
+    } catch {
+      // Ignore send error
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  } else {
+    const win = createWindow(true);
+    win.once('ready-to-show', () => {
+      if (wizardWindow && !wizardWindow.isDestroyed()) {
+        wizardWindow.close();
+      }
+    });
+    return { ok: true };
+  }
+
+  if (wizardWindow && !wizardWindow.isDestroyed()) {
+    wizardWindow.close();
+  }
+  return { ok: true };
+});
+
+// IPC: Open standalone small Setup Wizard window on demand
+ipcMain.handle('kp:open-wizard-window', async () => {
+  createWizardWindow();
+  return { ok: true };
 });
 
 // IPC: App Version

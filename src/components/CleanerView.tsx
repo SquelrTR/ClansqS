@@ -19,6 +19,7 @@ import {
   type NativeStartupItem,
 } from '../utils/native';
 import { formatBytes } from '../utils/system';
+import { dispatchGameReaction } from './GamerMascot';
 
 interface CleanerViewProps {
   selectedTweakIds: string[];
@@ -810,6 +811,13 @@ export function CleanerView({
                         onClick={() => {
                           onSelectDns(active ? null : dns.id);
                           onNotify(active ? `${dns.name} paketten çıkarıldı.` : `${dns.name} pakete eklendi.`);
+                          if (!active) {
+                            dispatchGameReaction(
+                              'Dota 2 / Ping',
+                              `${dns.name} seçildi — sunucuya en temiz rotadan bağlanıyorsun!`,
+                              'sora'
+                            );
+                          }
                         }}
                         className={`flex-1 h-9 px-4 rounded-full text-xs font-semibold apple-press ${
                           active

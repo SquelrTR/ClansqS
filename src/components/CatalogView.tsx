@@ -21,6 +21,7 @@ import type { CatalogItem, ItemKind } from '../types';
 import { getNativeBridge, type WingetSearchResultItem } from '../utils/native';
 import { buildPowerShellScript, triggerFileDownload } from '../utils/scripts';
 import { extractDomain } from '../utils/system';
+import { dispatchGameReaction } from './GamerMascot';
 
 interface CatalogViewProps {
   kind: ItemKind;
@@ -57,6 +58,7 @@ export function CatalogView({
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('Tümü');
   const [filterMode, setFilterMode] = useState<'all' | 'selected' | 'custom'>('all');
+  const [licenseFilter, setLicenseFilter] = useState<'all' | 'licensed' | 'free'>('all');
   const [sortMode, setSortMode] = useState<'default' | 'recommended' | 'name' | 'category'>('default');
   const [installingId, setInstallingId] = useState<string | null>(null);
   const [installErrors, setInstallErrors] = useState<Record<string, string>>({});
@@ -93,6 +95,12 @@ export function CatalogView({
       if (activeCategory !== 'Tümü' && item.category !== activeCategory) return false;
       if (filterMode === 'selected' && !selectedIds.includes(item.id)) return false;
       if (filterMode === 'custom' && !item.isCustom) return false;
+      if (kind === 'app' && licenseFilter === 'licensed' && item.licenseType !== 'Lisanslı / Ticari') {
+        return false;
+      }
+      if (kind === 'app' && licenseFilter === 'free' && item.licenseType === 'Lisanslı / Ticari') {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name.toLocaleLowerCase('tr-TR').includes(q) ||
@@ -117,7 +125,7 @@ export function CatalogView({
       }
       return a.name.localeCompare(b.name, 'tr-TR');
     });
-  }, [scopedItems, activeCategory, filterMode, sortMode, query, selectedIds]);
+  }, [scopedItems, activeCategory, filterMode, licenseFilter, kind, sortMode, query, selectedIds]);
 
   const title = kind === 'driver' ? 'Sürücüler ve Çalışma Zamanları' : 'Uygulamalar';
   const subtitle =
@@ -247,6 +255,13 @@ export function CatalogView({
           ? `${ok} öğe başarıyla kuruldu.`
           : `Tamamlandı: ${ok} başarılı, ${err} hata.`
     );
+    if (ok > 0) {
+      dispatchGameReaction(
+        'Envanter Tamamlandı',
+        `${ok} paket cephaneliğe eklendi! Şimdi oyuna hazırsın.`,
+        'mina'
+      );
+    }
   }
 
   async function handleInstallWingetCli() {
@@ -593,6 +608,21 @@ export function CatalogView({
               </button>
             </div>
 
+            {kind === 'app' && (
+              <select
+                aria-label="Lisans filtresi"
+                value={licenseFilter}
+                onChange={(e) =>
+                  setLicenseFilter(e.target.value as 'all' | 'licensed' | 'free')
+                }
+                className="h-10 pl-4 rounded-full kp-panel kp-select text-xs font-medium text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none cursor-pointer"
+              >
+                <option value="all" className="bg-[#141416]">Tüm Lisanslar</option>
+                <option value="licensed" className="bg-[#141416]">Lisanslı / Ticari</option>
+                <option value="free" className="bg-[#141416]">Ücretsiz / Freemium</option>
+              </select>
+            )}
+
             <select
               aria-label="Sıralama ölçütü"
               value={sortMode}
@@ -697,6 +727,9 @@ export function CatalogView({
                     <div className="min-w-0 space-y-1">
                       <p className="text-xs text-[#636366] truncate">
                         {item.category} · {item.publisher}
+                        {item.licenseType === 'Lisanslı / Ticari' ? (
+                          <span className="text-[#409cff]"> · Lisanslı</span>
+                        ) : null}
                         {item.isCustom ? ' · Özel' : ''}
                       </p>
                       <h3 className="text-[16px] font-semibold text-[#f5f5f7] leading-snug">

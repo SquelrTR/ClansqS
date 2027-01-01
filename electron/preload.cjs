@@ -44,4 +44,12 @@ contextBridge.exposeInMainWorld('kurulumNative', {
   getBatteryReport: () => ipcRenderer.invoke('kp:get-battery-report'),
   openPath: (filePath) => ipcRenderer.invoke('kp:open-path', filePath),
   getRecentErrors: () => ipcRenderer.invoke('kp:get-recent-errors'),
+  completeWizardAndLaunch: () => ipcRenderer.invoke('kp:complete-wizard-launch'),
+  openWizardWindow: () => ipcRenderer.invoke('kp:open-wizard-window'),
+  onWizardApplied: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const handler = () => callback();
+    ipcRenderer.on('kp:wizard-applied', handler);
+    return () => ipcRenderer.removeListener('kp:wizard-applied', handler);
+  },
 });

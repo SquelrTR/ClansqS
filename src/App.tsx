@@ -3,6 +3,7 @@ import {
   Activity,
   Cpu,
   Download,
+  Gamepad2,
   Gauge,
   HardDrive,
   LayoutGrid,
@@ -10,6 +11,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Settings,
   Sparkles,
   Terminal,
   Wrench,
@@ -19,6 +21,7 @@ import {
   DNS_PRESETS,
   INITIAL_CATALOG,
   OPTIMIZATION_TWEAKS,
+  PRESET_PACKS,
 } from './data/catalog';
 import { AddItemModal } from './components/AddItemModal';
 import { CatalogView } from './components/CatalogView';
@@ -29,7 +32,14 @@ import { MaintenanceView } from './components/MaintenanceView';
 import { OverviewView } from './components/OverviewView';
 import { PerformanceView } from './components/PerformanceView';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
+import {
+  dispatchGameReaction,
+  GAMER_MASCOT_STORAGE_KEY,
+  GamerEdgeCompanion,
+} from './components/GamerMascot';
 import { ScriptDrawer } from './components/ScriptDrawer';
+import { SettingsModal } from './components/SettingsModal';
+import { SetupWizardModal, type SetupWizardResult } from './components/SetupWizardModal';
 import { SystemView } from './components/SystemView';
 import {
   AUTO_INSTALL_UPDATE_STORAGE_KEY,
@@ -38,6 +48,12 @@ import {
   UPDATE_REPO_STORAGE_KEY,
   UpdatesView,
 } from './components/UpdatesView';
+import {
+  START_SECTION_STORAGE_KEY,
+  USAGE_MODE_STORAGE_KEY,
+  USAGE_MODES,
+  WIZARD_COMPLETED_STORAGE_KEY,
+} from './data/modes';
 import type {
   AppUpdateInfo,
   CatalogItem,
@@ -47,6 +63,7 @@ import type {
   NavSection,
   PresetPack,
   UpdateProgressPayload,
+  UsageMode,
 } from './types';
 import { getNativeBridge, isDesktopApp } from './utils/native';
 import { triggerFileDownload } from './utils/scripts';
@@ -87,7 +104,7 @@ const NAV_ITEMS: {
   { id: 'drivers', label: 'Sürücüler', shortLabel: 'Sürücü', group: 'Kurulum', icon: HardDrive },
   { id: 'checklist', label: 'Kontrol Listesi', shortLabel: 'Liste', group: 'Kurulum', icon: ListChecks },
   { id: 'system', label: 'Sistem Özellikleri', shortLabel: 'Sistem', group: 'Sistem', icon: Cpu },
-  { id: 'performance', label: 'Oyun & Performans', shortLabel: 'Performans', group: 'Sistem', icon: Gauge },
+  { id: 'performance', label: 'Online Oyun & Performans', shortLabel: 'Oyun', group: 'Sistem', icon: Gauge },
   { id: 'cleaner', label: 'Temizlik & Ağ', shortLabel: 'Temizlik', group: 'Sistem', icon: Sparkles },
   { id: 'maintenance', label: 'Bakım & Araçlar', shortLabel: 'Bakım', group: 'Sistem', icon: Wrench },
   { id: 'diagnostics', label: 'Donanım Testleri', shortLabel: 'Test', group: 'Sistem', icon: Activity },
@@ -127,8 +144,59 @@ function StudioBrandMark() {
   );
 }
 
+const OPEN_DRAWER_ONCE_KEY = 'kurulum-pro:open-drawer-once:v1';
+
 export default function App() {
-  const [section, setSection] = useState<NavSection>('overview');
+  const isStandaloneWizardView =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('view') === 'wizard';
+
+  const [usageMode, setUsageMode] = useState<UsageMode>(() => {
+    try {
+      const saved = localStorage.getItem(USAGE_MODE_STORAGE_KEY);
+      if (saved === 'gamer' || saved === 'office' || saved === 'home' || saved === 'pro') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'gamer';
+  });
+  const [startSection, setStartSection] = useState<NavSection>(() => {
+    try {
+      const saved = localStorage.getItem(START_SECTION_STORAGE_KEY) as NavSection | null;
+      if (saved && NAV_ITEMS.some((i) => i.id === saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return 'overview';
+  });
+  const [section, setSection] = useState<NavSection>(() => {
+    try {
+      const saved = localStorage.getItem(START_SECTION_STORAGE_KEY) as NavSection | null;
+      if (saved && NAV_ITEMS.some((i) => i.id === saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return 'overview';
+  });
+  const [standaloneWizardMode, setStandaloneWizardMode] = useState<boolean>(() => {
+    if (isStandaloneWizardView) return true;
+    try {
+      return !isDesktopApp() && localStorage.getItem(WIZARD_COMPLETED_STORAGE_KEY) !== 'done';
+    } catch {
+      return false;
+    }
+  });
+  const [wizardOpen, setWizardOpen] = useState<boolean>(() => {
+    if (isStandaloneWizardView) return true;
+    try {
+      return !isDesktopApp() && localStorage.getItem(WIZARD_COMPLETED_STORAGE_KEY) !== 'done';
+    } catch {
+      return false;
+    }
+  });
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [customItems, setCustomItems] = useState<CatalogItem[]>(() =>
     loadJsonArray<CatalogItem>(STORAGE_KEYS.customItems, [])
   );
@@ -167,7 +235,17 @@ export default function App() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addDefaultKind, setAddDefaultKind] = useState<ItemKind>('app');
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
-  const [scriptDrawerOpen, setScriptDrawerOpen] = useState(false);
+  const [scriptDrawerOpen, setScriptDrawerOpen] = useState<boolean>(() => {
+    try {
+      if (localStorage.getItem(OPEN_DRAWER_ONCE_KEY) === 'true') {
+        localStorage.removeItem(OPEN_DRAWER_ONCE_KEY);
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  });
   const [toast, setToast] = useState<string | null>(null);
   const [availableAppUpdate, setAvailableAppUpdate] = useState<AppUpdateInfo | null>(null);
   const [autoUpdateProgress, setAutoUpdateProgress] = useState<UpdateProgressPayload | null>(null);
@@ -180,6 +258,58 @@ export default function App() {
       return false;
     }
   });
+  const [mascotEnabled, setMascotEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(GAMER_MASCOT_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [autoCheckUpdates, setAutoCheckUpdates] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(AUTO_UPDATE_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [autoInstallUpdates, setAutoInstallUpdates] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(AUTO_INSTALL_UPDATE_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [updateRepo, setUpdateRepo] = useState<string>(() => {
+    try {
+      return localStorage.getItem(UPDATE_REPO_STORAGE_KEY) || DEFAULT_UPDATE_REPO;
+    } catch {
+      return DEFAULT_UPDATE_REPO;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(GAMER_MASCOT_STORAGE_KEY, String(mascotEnabled));
+    } catch {
+      // Ignore storage error
+    }
+  }, [mascotEnabled]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(USAGE_MODE_STORAGE_KEY, usageMode);
+    } catch {
+      // Ignore storage error
+    }
+  }, [usageMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(START_SECTION_STORAGE_KEY, startSection);
+    } catch {
+      // Ignore storage error
+    }
+  }, [startSection]);
 
   useEffect(() => {
     const bridge = getNativeBridge();
@@ -436,6 +566,11 @@ export default function App() {
     setSelectedTweakIds(preset.tweakIds);
     setScriptDrawerOpen(true);
     notify(`${preset.title} profili uygulandı.`);
+    dispatchGameReaction(
+      preset.title,
+      `${preset.title} loadout’u kuşanıldı! Tek tıkla kuruluma hazırsın.`,
+      'mina'
+    );
   }
 
   function handleSaveProfile(title: string, subtitle: string) {
@@ -619,14 +754,125 @@ export default function App() {
     notify('Varsayılan ayarlara dönüldü.');
   }
 
+  function handleSwitchMode(nextMode: UsageMode, applyRecommendedPack = false) {
+    const def = USAGE_MODES[nextMode];
+    setUsageMode(nextMode);
+    setMascotEnabled(def.defaultMascot);
+    if (applyRecommendedPack) {
+      const preset = PRESET_PACKS.find((p) => p.id === def.presetId);
+      if (preset) {
+        setSelectedItemIds([...preset.itemIds]);
+        setSelectedTweakIds([...preset.tweakIds]);
+      }
+      if (def.defaultDnsId) {
+        setSelectedDnsId(def.defaultDnsId);
+      }
+    }
+    notify(`${def.label} arayüzü etkinleştirildi.`);
+    if (def.defaultMascot) {
+      dispatchGameReaction(
+        def.shortName,
+        `${def.label} moduna geçildi! Hazır mısın?`,
+        nextMode === 'gamer' ? 'sora' : 'lina'
+      );
+    }
+  }
+
+  async function handleCompleteWizard(result: SetupWizardResult) {
+    try {
+      localStorage.setItem(USAGE_MODE_STORAGE_KEY, result.mode);
+      localStorage.setItem(STORAGE_KEYS.sidebarCompact, String(result.sidebarCompact));
+      localStorage.setItem(GAMER_MASCOT_STORAGE_KEY, String(result.mascotEnabled));
+      localStorage.setItem(AUTO_INSTALL_UPDATE_STORAGE_KEY, String(result.autoInstallUpdates));
+      localStorage.setItem(START_SECTION_STORAGE_KEY, result.startSection);
+      if (result.dnsId) localStorage.setItem(STORAGE_KEYS.selectedDns, result.dnsId);
+      else localStorage.removeItem(STORAGE_KEYS.selectedDns);
+      localStorage.setItem(STORAGE_KEYS.selectedItems, JSON.stringify(result.selectedItemIds));
+      localStorage.setItem(STORAGE_KEYS.selectedTweaks, JSON.stringify(result.selectedTweakIds));
+      localStorage.setItem(WIZARD_COMPLETED_STORAGE_KEY, 'done');
+      if (result.openInstallerDrawer && isStandaloneWizardView) {
+        localStorage.setItem(OPEN_DRAWER_ONCE_KEY, 'true');
+      }
+    } catch {
+      // Ignore
+    }
+
+    const bridge = getNativeBridge();
+    if (isStandaloneWizardView && bridge?.completeWizardAndLaunch) {
+      await bridge.completeWizardAndLaunch();
+      return;
+    }
+
+    setUsageMode(result.mode);
+    setSidebarCompact(result.sidebarCompact);
+    setMascotEnabled(result.mascotEnabled);
+    setAutoInstallUpdates(result.autoInstallUpdates);
+    setStartSection(result.startSection);
+    setSection(result.startSection);
+    setSelectedDnsId(result.dnsId);
+    setSelectedItemIds(result.selectedItemIds);
+    setSelectedTweakIds(result.selectedTweakIds);
+    setWizardOpen(false);
+    setStandaloneWizardMode(false);
+    if (result.openInstallerDrawer) {
+      setScriptDrawerOpen(true);
+    }
+    const modeDef = USAGE_MODES[result.mode];
+    notify(`${modeDef.label} sihirbaz ayarları uygulandı.`);
+    if (result.mascotEnabled) {
+      dispatchGameReaction(
+        modeDef.shortName,
+        `${modeDef.label} arayüzü hazır! Kuruluma tek tıkla başlayabiliriz.`,
+        result.mode === 'gamer' ? 'mina' : 'lina'
+      );
+    }
+  }
+
+  async function handleDismissWizard() {
+    try {
+      localStorage.setItem(WIZARD_COMPLETED_STORAGE_KEY, 'done');
+    } catch {
+      // Ignore
+    }
+    const bridge = getNativeBridge();
+    if (isStandaloneWizardView && bridge?.completeWizardAndLaunch) {
+      await bridge.completeWizardAndLaunch();
+      return;
+    }
+    setWizardOpen(false);
+    setStandaloneWizardMode(false);
+  }
+
   const desktopMode = isDesktopApp();
   const currentNav = NAV_ITEMS.find((i) => i.id === section);
+  const currentModeDef = USAGE_MODES[usageMode];
+
+  if (isStandaloneWizardView || (standaloneWizardMode && wizardOpen)) {
+    return (
+      <SetupWizardModal
+        open
+        standalone
+        initialMode={usageMode}
+        initialSidebarCompact={sidebarCompact}
+        initialMascotEnabled={mascotEnabled}
+        initialAutoInstall={autoInstallUpdates}
+        initialDnsId={selectedDnsId}
+        allItems={allItems}
+        onPreviewMode={(m) => setUsageMode(m)}
+        onComplete={handleCompleteWizard}
+        onDismiss={handleDismissWizard}
+      />
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-black text-[#f5f5f7] flex flex-col lg:flex-row">
+    <div
+      data-usage-mode={usageMode}
+      className="kp-shell min-h-screen text-[#f5f5f7] flex flex-col lg:flex-row"
+    >
       {/* Apple macOS / iPadOS Floating Frosted-Glass Navigation Dock */}
       <aside
-        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:my-4 lg:ml-4 rounded-[30px] apple-vibrancy overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:my-4 lg:ml-4 kp-mode-dock apple-vibrancy overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           sidebarCompact ? 'lg:w-[88px]' : 'lg:w-[272px]'
         }`}
       >
@@ -650,7 +896,7 @@ export default function App() {
                   Kurulum Pro
                 </span>
                 <span className="block text-[11px] font-mono text-[#636366] tabular-nums">
-                  v{appVersion}
+                  v{appVersion} · {currentModeDef.shortName}
                 </span>
               </div>
             )}
@@ -697,7 +943,7 @@ export default function App() {
                       sidebarCompact ? 'justify-center px-0' : 'gap-3 px-2.5 pr-3.5'
                     } ${
                       active
-                        ? 'bg-gradient-to-b from-[#1e90ff] to-[#0a84ff] text-white shadow-[0_10px_24px_-8px_rgba(10,132,255,0.8),inset_0_1px_0_rgba(255,255,255,0.28)]'
+                        ? 'kp-mode-cta text-white'
                         : 'text-[#98989d] hover:text-[#f5f5f7] hover:bg-white/[0.06]'
                     }`}
                   >
@@ -737,6 +983,57 @@ export default function App() {
         </nav>
 
         <div className={`hairline-t space-y-2.5 ${sidebarCompact ? 'p-3' : 'p-4'}`}>
+          <button
+            type="button"
+            onClick={() => setMascotEnabled((v) => !v)}
+            aria-pressed={mascotEnabled}
+            title={
+              mascotEnabled
+                ? 'Oyuncu Maskotları: Açık (Kapatmak için tıkla)'
+                : 'Oyuncu Maskotları: Kapalı (Açmak için tıkla)'
+            }
+            className={`w-full h-9 rounded-full text-xs font-medium inline-flex items-center whitespace-nowrap transition-colors apple-press ${
+              sidebarCompact ? 'justify-center px-0' : 'justify-between px-3.5'
+            } ${
+              mascotEnabled
+                ? 'bg-[#0a84ff]/15 text-[#409cff] hover:bg-[#0a84ff]/25'
+                : 'bg-white/[0.05] text-[#636366] hover:text-[#f5f5f7]'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+              {!sidebarCompact && <span>Oyuncu Maskotu</span>}
+            </span>
+            {!sidebarCompact && (
+              <span className="font-mono text-[11px]">
+                {mascotEnabled ? 'Açık' : 'Kapalı'}
+              </span>
+            )}
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title="Ayarlar ve Profil Yönetimi"
+              className={`h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.11] text-xs font-medium text-[#f5f5f7] inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press ${
+                sidebarCompact ? 'col-span-2' : ''
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5 text-[#98989d]" />
+              {!sidebarCompact && <span>Ayarlar</span>}
+            </button>
+            {!sidebarCompact && (
+              <button
+                type="button"
+                onClick={() => setWizardOpen(true)}
+                title="Kurulum Sihirbazını Aç"
+                className="h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.11] text-xs font-medium text-[#98989d] hover:text-[#f5f5f7] inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#409cff]" />
+                <span>Sihirbaz</span>
+              </button>
+            )}
+          </div>
           {!sidebarCompact && (
             <div className="px-3.5 py-2.5 rounded-2xl bg-black/45 hairline flex items-center justify-between text-xs">
               <span className="text-[#98989d]">Kurulum özeti</span>
@@ -750,7 +1047,7 @@ export default function App() {
             type="button"
             onClick={() => setScriptDrawerOpen(true)}
             title={sidebarCompact ? `Kurulum Paketi (${totalPacketCount})` : undefined}
-            className={`group w-full h-11 rounded-full bg-gradient-to-b from-[#1e90ff] to-[#0a84ff] hover:from-[#409cff] hover:to-[#0a84ff] text-white text-sm font-semibold inline-flex items-center whitespace-nowrap apple-press shadow-[0_12px_28px_-10px_rgba(10,132,255,0.85),inset_0_1px_0_rgba(255,255,255,0.28)] ${
+            className={`group w-full h-11 rounded-full kp-mode-cta text-white text-sm font-semibold inline-flex items-center whitespace-nowrap apple-press ${
               sidebarCompact ? 'justify-center px-0' : 'justify-between px-4'
             }`}
           >
@@ -815,8 +1112,18 @@ export default function App() {
             )}
             <button
               type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Ayarlar"
+              title="Ayarlar ve Profil Yönetimi"
+              className="h-9 px-3.5 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 apple-press"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#98989d]" />
+              <span className="hidden sm:inline">Ayarlar</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setScriptDrawerOpen(true)}
-              className="h-9 px-4 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press shadow-[0_8px_20px_-8px_rgba(10,132,255,0.75)]"
+              className="h-9 px-4 rounded-full kp-mode-cta text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press"
             >
               <Terminal className="w-3.5 h-3.5" />
               <span className="tabular-nums">
@@ -863,18 +1170,15 @@ export default function App() {
               selectedItemCount={selectedItems.length}
               selectedTweakCount={selectedTweaks.length}
               installedCount={installedCount}
-              customProfiles={customProfiles}
+              usageMode={usageMode}
+              mascotEnabled={mascotEnabled}
+              onOpenSettings={() => setSettingsOpen(true)}
               onNavigate={setSection}
               onOpenScript={() => setScriptDrawerOpen(true)}
               onOpenAddModal={() => handleOpenAdd('app')}
-              onApplyPreset={handleApplyPreset}
-              onSaveProfile={handleSaveProfile}
-              onImportProfile={handleImportProfile}
-              onDeleteProfile={handleDeleteProfile}
               onExportBackup={handleExportBackup}
               onImportBackup={handleImportBackup}
               onResetDefaults={handleResetDefaults}
-              onNotify={notify}
             />
           )}
 
@@ -930,7 +1234,13 @@ export default function App() {
 
           {section === 'maintenance' && <MaintenanceView onNotify={notify} />}
 
-          {section === 'diagnostics' && <DiagnosticsView customItems={customItems} allItems={allItems} />}
+          {section === 'diagnostics' && (
+            <DiagnosticsView
+              customItems={customItems}
+              allItems={allItems}
+              mascotEnabled={mascotEnabled}
+            />
+          )}
 
           {section === 'cleaner' && (
             <CleanerView
@@ -1005,6 +1315,91 @@ export default function App() {
       />
 
       <OfflineBanner />
+
+      <SettingsModal
+        open={settingsOpen}
+        usageMode={usageMode}
+        sidebarCompact={sidebarCompact}
+        mascotEnabled={mascotEnabled}
+        autoCheckUpdates={autoCheckUpdates}
+        autoInstallUpdates={autoInstallUpdates}
+        updateRepo={updateRepo}
+        startSection={startSection}
+        customProfiles={customProfiles}
+        selectedItemCount={selectedItems.length}
+        selectedTweakCount={selectedTweaks.length}
+        onClose={() => setSettingsOpen(false)}
+        onChangeMode={(m, applyPack) => handleSwitchMode(m, applyPack)}
+        onToggleSidebarCompact={(next) => setSidebarCompact(next)}
+        onToggleMascot={(next) => setMascotEnabled(next)}
+        onChangeAutoCheckUpdates={(next) => {
+          setAutoCheckUpdates(next);
+          try {
+            localStorage.setItem(AUTO_UPDATE_STORAGE_KEY, String(next));
+          } catch {
+            // ignore
+          }
+        }}
+        onChangeAutoInstallUpdates={(next) => {
+          setAutoInstallUpdates(next);
+          try {
+            localStorage.setItem(AUTO_INSTALL_UPDATE_STORAGE_KEY, String(next));
+          } catch {
+            // ignore
+          }
+        }}
+        onChangeUpdateRepo={(repo) => {
+          const clean = repo || DEFAULT_UPDATE_REPO;
+          setUpdateRepo(clean);
+          try {
+            localStorage.setItem(UPDATE_REPO_STORAGE_KEY, clean);
+          } catch {
+            // ignore
+          }
+          notify('Güncelleme deposu kaydedildi.');
+        }}
+        onChangeStartSection={(sec) => {
+          setStartSection(sec);
+          notify('Açılış sayfası güncellendi.');
+        }}
+        onApplyPreset={handleApplyPreset}
+        onSaveProfile={handleSaveProfile}
+        onImportProfile={handleImportProfile}
+        onDeleteProfile={handleDeleteProfile}
+        onOpenWizard={() => setWizardOpen(true)}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+        onResetDefaults={handleResetDefaults}
+        onNotify={notify}
+      />
+
+      <SetupWizardModal
+        open={wizardOpen}
+        initialMode={usageMode}
+        initialSidebarCompact={sidebarCompact}
+        initialMascotEnabled={mascotEnabled}
+        initialAutoInstall={autoInstallUpdates}
+        initialDnsId={selectedDnsId}
+        allItems={allItems}
+        onPreviewMode={(m) => setUsageMode(m)}
+        onComplete={handleCompleteWizard}
+        onDismiss={handleDismissWizard}
+      />
+
+      <GamerEdgeCompanion
+        section={section}
+        enabled={mascotEnabled}
+        sidebarCompact={sidebarCompact}
+        avoidBottomRightHud={Boolean(
+          autoUpdateProgress && autoUpdateProgress.stage !== 'error' && !autoUpdateDismissed
+        )}
+        onToggleEnabled={(next) => {
+          setMascotEnabled(next);
+          if (!next) {
+            notify('Oyuncu maskotları gizlendi. Sol menüden dilediğiniz zaman açabilirsiniz.');
+          }
+        }}
+      />
 
       {/* Live Auto-Update Floating HUD */}
       {autoUpdateProgress &&
