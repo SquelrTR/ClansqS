@@ -115,13 +115,13 @@ export function AddItemModal({
       aria-modal="true"
       aria-labelledby="add-item-title"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-[#141416] hairline shadow-2xl overflow-hidden animate-modal-enter">
+      <div className="w-full max-w-lg rounded-2xl bg-[#13161d] hairline shadow-2xl overflow-hidden animate-modal-enter">
         <div className="flex items-center justify-between px-6 py-4 hairline-b">
           <div>
-            <h2 id="add-item-title" className="text-lg font-semibold text-[#f5f5f7]">
+            <h2 id="add-item-title" className="text-lg font-semibold text-[#f4f6fa]">
               {editingItem ? 'Öğeyi Düzenle' : 'Yeni Uygulama veya Sürücü Ekle'}
             </h2>
-            <p className="text-xs text-[#a1a1a6] mt-0.5">
+            <p className="text-xs text-[#9ba4b5] mt-0.5">
               Kendi resmi bağlantılarınızı ve Winget kimliklerinizi kaydedin.
             </p>
           </div>
@@ -129,21 +129,21 @@ export function AddItemModal({
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[#a1a1a6] hover:text-white hover:bg-[#252529] apple-press"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#9ba4b5] hover:text-white hover:bg-[#222834] apple-press"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0b0b0d] hairline">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0d0f14] hairline">
             <button
               type="button"
               onClick={() => handleKindChange('app')}
               className={`py-2 px-3 rounded-lg text-sm font-medium whitespace-nowrap apple-press ${
                 kind === 'app'
-                  ? 'bg-[#1c1c1e] text-[#f5f5f7] shadow-sm'
-                  : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
+                  ? 'bg-[#1a1f28] text-[#f4f6fa] shadow-sm'
+                  : 'text-[#9ba4b5] hover:text-[#f4f6fa]'
               }`}
             >
               Uygulama
@@ -153,8 +153,8 @@ export function AddItemModal({
               onClick={() => handleKindChange('driver')}
               className={`py-2 px-3 rounded-lg text-sm font-medium whitespace-nowrap apple-press ${
                 kind === 'driver'
-                  ? 'bg-[#1c1c1e] text-[#f5f5f7] shadow-sm'
-                  : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
+                  ? 'bg-[#1a1f28] text-[#f4f6fa] shadow-sm'
+                  : 'text-[#9ba4b5] hover:text-[#f4f6fa]'
               }`}
             >
               Sürücü
@@ -163,39 +163,39 @@ export function AddItemModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-[#a1a1a6]">Ad *</span>
+              <span className="text-xs font-medium text-[#9ba4b5]">Ad *</span>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={kind === 'driver' ? 'Örn: ASUS Anakart LAN' : 'Örn: Obsidian'}
-                className="w-full h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] placeholder:text-[#76767d] focus:border-[#0a84ff] focus:outline-none transition-colors"
+                className="w-full h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none transition-colors"
                 autoFocus
               />
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-[#a1a1a6]">Yayıncı</span>
+              <span className="text-xs font-medium text-[#9ba4b5]">Yayıncı</span>
               <input
                 type="text"
                 value={publisher}
                 onChange={(e) => setPublisher(e.target.value)}
                 placeholder={kind === 'driver' ? 'Örn: ASUSTeK' : 'Örn: Dynalist Inc.'}
-                className="w-full h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] placeholder:text-[#76767d] focus:border-[#0a84ff] focus:outline-none transition-colors"
+                className="w-full h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none transition-colors"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-[#a1a1a6]">Kategori</span>
+              <span className="text-xs font-medium text-[#9ba4b5]">Kategori</span>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ItemCategory)}
-                className="w-full h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none transition-colors"
+                className="w-full h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] focus:border-[#3b82f6] focus:outline-none transition-colors"
               >
                 {categories.map((cat) => (
-                  <option key={cat} value={cat} className="bg-[#141416] text-[#f5f5f7]">
+                  <option key={cat} value={cat} className="bg-[#13161d] text-[#f4f6fa]">
                     {cat}
                   </option>
                 ))}
@@ -203,20 +203,20 @@ export function AddItemModal({
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-[#a1a1a6]">Sürüm / Not</span>
+              <span className="text-xs font-medium text-[#9ba4b5]">Sürüm / Not</span>
               <input
                 type="text"
                 value={versionNote}
                 onChange={(e) => setVersionNote(e.target.value)}
                 placeholder="Örn: x64 / v2.4 / WHQL"
-                className="w-full h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] placeholder:text-[#76767d] focus:border-[#0a84ff] focus:outline-none transition-colors"
+                className="w-full h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none transition-colors"
               />
             </label>
           </div>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-[#a1a1a6] flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-[#76767d]" />
+            <span className="text-xs font-medium text-[#9ba4b5] flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-[#6c7587]" />
               Resmi İndirme Sitesi *
             </span>
             <input
@@ -224,13 +224,13 @@ export function AddItemModal({
               value={officialUrl}
               onChange={(e) => setOfficialUrl(e.target.value)}
               placeholder="https://ornek.com/indir"
-              className="w-full h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] font-mono placeholder:text-[#76767d] placeholder:font-sans focus:border-[#0a84ff] focus:outline-none transition-colors"
+              className="w-full h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] font-mono placeholder:text-[#6c7587] placeholder:font-sans focus:border-[#3b82f6] focus:outline-none transition-colors"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-[#a1a1a6] flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-[#76767d]" />
+            <span className="text-xs font-medium text-[#9ba4b5] flex items-center gap-1.5">
+              <Terminal className="w-3.5 h-3.5 text-[#6c7587]" />
               Winget Paket Kimliği (İsteğe bağlı)
             </span>
             <input
@@ -238,23 +238,23 @@ export function AddItemModal({
               value={wingetId}
               onChange={(e) => setWingetId(e.target.value)}
               placeholder="Örn: Obsidian.Obsidian"
-              className="w-full h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] font-mono placeholder:text-[#76767d] placeholder:font-sans focus:border-[#0a84ff] focus:outline-none transition-colors"
+              className="w-full h-10 px-3 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] font-mono placeholder:text-[#6c7587] placeholder:font-sans focus:border-[#3b82f6] focus:outline-none transition-colors"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-[#a1a1a6]">Kısa Açıklama</span>
+            <span className="text-xs font-medium text-[#9ba4b5]">Kısa Açıklama</span>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Bu uygulama veya sürücünün ne işe yaradığını kısaca yazın."
-              className="w-full px-3 py-2 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] placeholder:text-[#76767d] focus:border-[#0a84ff] focus:outline-none transition-colors resize-none"
+              className="w-full px-3 py-2 rounded-xl bg-[#0d0f14] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none transition-colors resize-none"
             />
           </label>
 
           {error && (
-            <p className="text-xs text-[#ff453a]" role="alert">
+            <p className="text-xs text-[#ef4444]" role="alert">
               {error}
             </p>
           )}
@@ -263,13 +263,13 @@ export function AddItemModal({
             <button
               type="button"
               onClick={onClose}
-              className="py-2 px-4 rounded-xl text-sm font-medium text-[#a1a1a6] hover:text-white hover:bg-[#252529] whitespace-nowrap apple-press"
+              className="py-2 px-4 rounded-xl text-sm font-medium text-[#9ba4b5] hover:text-white hover:bg-[#222834] whitespace-nowrap apple-press"
             >
               Vazgeç
             </button>
             <button
               type="submit"
-              className="py-2 px-5 rounded-xl text-sm font-medium text-white bg-[#0a84ff] hover:bg-[#3399ff] whitespace-nowrap apple-press"
+              className="py-2 px-5 rounded-xl text-sm font-medium text-white bg-[#3b82f6] hover:bg-[#60a5fa] whitespace-nowrap apple-press"
             >
               {editingItem ? 'Değişiklikleri Kaydet' : 'Listeye Ekle'}
             </button>

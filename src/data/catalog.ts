@@ -752,6 +752,24 @@ export const PRESET_PACKS: PresetPack[] = [
     ],
     tweakIds: ['twk-temp-clean', 'twk-file-ext', 'twk-bing-search', 'twk-telemetry', 'twk-dns-flush'],
   },
+  {
+    id: 'preset-office',
+    title: 'Ofis ve Üretkenlik',
+    subtitle: 'Belgeler, toplantılar, PDF okuyucu, parola kasası ve sessiz günlük ayarlar.',
+    itemIds: [
+      'app-chrome',
+      'app-7zip',
+      'app-everything',
+      'app-libreoffice',
+      'app-notion',
+      'app-sumatra',
+      'app-zoom',
+      'app-bitwarden',
+      'app-powertoys',
+      'drv-dotnet',
+    ],
+    tweakIds: ['twk-temp-clean', 'twk-file-ext', 'twk-bing-search', 'twk-telemetry'],
+  },
 ];
 
 export const CORE_DRIVER_IDS = ['drv-vcredist', 'drv-dotnet', 'drv-directx'];

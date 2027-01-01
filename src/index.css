@@ -6,33 +6,37 @@
   --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-obsidian: #000000;
-  --color-chrome: #0b0b0d;
-  --color-surface: #141416;
-  --color-elevated: #1c1c1e;
-  --color-hover: #252529;
-  --color-ink: #f5f5f7;
-  --color-ink-secondary: #a1a1a6;
-  --color-ink-muted: #76767d;
-  --color-accent: #0a84ff;
-  --color-accent-hover: #3399ff;
-  --color-emerald: #30d158;
-  --color-amber: #ff9f0a;
-  --color-coral: #ff453a;
+  --color-obsidian: #08090c;
+  --color-chrome: #0d0f14;
+  --color-surface: #13161d;
+  --color-elevated: #1a1f28;
+  --color-hover: #222834;
+  --color-ink: #f4f6fa;
+  --color-ink-secondary: #9ba4b5;
+  --color-ink-muted: #6c7587;
+  --color-accent: #3b82f6;
+  --color-accent-hover: #60a5fa;
+  --color-emerald: #22c55e;
+  --color-amber: #f59e0b;
+  --color-coral: #ef4444;
 }
 
 @layer base {
   html {
-    background-color: #000000;
-    color: #f5f5f7;
+    background-color: #08090c;
+    color: #f4f6fa;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     color-scheme: dark;
   }
 
   body {
-    background-color: #000000;
-    color: #f5f5f7;
+    background-color: #08090c;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 62% -10%, rgba(59, 130, 246, 0.085), transparent 62%),
+      radial-gradient(ellipse 50% 40% at 15% 0%, rgba(148, 163, 184, 0.04), transparent 60%);
+    background-attachment: fixed;
+    color: #f4f6fa;
     overflow-x: clip;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     letter-spacing: 0.005em;
@@ -44,40 +48,50 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: #0a84ff;
+    outline-color: #3b82f6;
   }
 
   :focus-visible {
-    outline: 2px solid #0a84ff;
+    outline: 2px solid #3b82f6;
     outline-offset: 2px;
   }
 }
 
-/* Custom hairline utilities matching Apple Pro dark chrome */
+/* Precision Titanium Graphite surfaces & hairlines */
 .apple-glass {
-  background-color: rgba(14, 14, 16, 0.78);
+  background-color: rgba(13, 15, 20, 0.8);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
+.kp-surface {
+  background: linear-gradient(180deg, rgba(22, 26, 35, 0.94) 0%, rgba(18, 21, 29, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.kp-surface-hover:hover {
+  background: linear-gradient(180deg, rgba(28, 33, 44, 0.96) 0%, rgba(22, 26, 35, 0.98) 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
 .hairline {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.075);
 }
 
 .hairline-b {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
 }
 
 .hairline-t {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
 }
 
 .hairline-r {
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 1px solid rgba(255, 255, 255, 0.075);
 }
 
 .hairline-l {
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 1px solid rgba(255, 255, 255, 0.075);
 }
 
 .tabular-nums {
@@ -103,19 +117,19 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(148, 163, 184, 0.18);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(148, 163, 184, 0.32);
 }
 
-/* Compositor-only premium Apple-style motion */
+/* Compositor-only crisp motion */
 @keyframes viewEnter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.994);
+    transform: translateY(10px) scale(0.995);
   }
   to {
     opacity: 1;
@@ -175,37 +189,37 @@
 }
 
 .animate-view-enter {
-  animation: viewEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: viewEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-modal-enter {
-  animation: modalEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-drawer-enter {
-  animation: drawerEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: drawerEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-backdrop-fade {
-  animation: backdropFade 200ms ease-out both;
+  animation: backdropFade 180ms ease-out both;
 }
 
 .animate-toast {
-  animation: toastSlide 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: toastSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-bar-grow {
   transform-origin: left center;
-  animation: barGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: barGrow 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Subtle tactile press feedback */
 .apple-press {
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease, color 150ms ease;
 }
 
 .apple-press:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
 @media (prefers-reduced-motion: reduce) {

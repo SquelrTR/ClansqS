@@ -12,6 +12,25 @@ export interface NativeDiskInfo {
   SizeGB?: number;
 }
 
+export interface NativeLogicalDrive {
+  letter: string;
+  label: string;
+  totalGb: number;
+  freeGb: number;
+  usedGb: number;
+  usedPercent: number;
+}
+
+export interface NativeLiveMetrics {
+  cpuPercent: number;
+  totalRamGb: number;
+  usedRamGb: number;
+  ramPercent: number;
+  uptimeHours: number;
+  drives: NativeLogicalDrive[];
+  timestamp: number;
+}
+
 export interface NativeSystemSpecs {
   hostname: string;
   platform: string;
@@ -27,6 +46,81 @@ export interface NativeSystemSpecs {
   motherboard: string | null;
   biosVersion: string | null;
   disks: NativeDiskInfo[];
+}
+
+export interface NativeStartupItem {
+  name: string;
+  command: string;
+  scope: 'HKCU' | 'HKLM';
+  enabled: boolean;
+}
+
+export interface NativeCleanupTarget {
+  id: string;
+  name: string;
+  description: string;
+  requiresAdmin: boolean;
+  sizeBytes: number;
+  fileCount: number;
+}
+
+export interface NativeServiceInfo {
+  name: string;
+  displayName: string;
+  status: string;
+  startType: string;
+}
+
+export interface NativePerformanceState {
+  activePlan: string;
+  gameMode: boolean;
+  gameDvrOff: boolean;
+  hagsEnabled: boolean;
+  mouseAccelOff: boolean;
+  services: NativeServiceInfo[];
+}
+
+export interface NativePingResult {
+  host: string;
+  label: string;
+  ok: boolean;
+  avgMs: number | null;
+  minMs: number | null;
+  maxMs: number | null;
+}
+
+export interface NativeInstalledApp {
+  name: string;
+  publisher: string;
+  version: string;
+  sizeMb: number;
+  uninstallString: string;
+  installDate: string;
+}
+
+export interface NativeWifiProfile {
+  ssid: string;
+  password: string;
+  auth: string;
+}
+
+export interface NativeBatteryReport {
+  ok: boolean;
+  hasBattery?: boolean;
+  designMwh?: number;
+  fullMwh?: number;
+  cycleCount?: number | null;
+  healthPercent?: number | null;
+  reportPath?: string;
+  error?: string;
+}
+
+export interface NativeSystemErrorEvent {
+  time: string;
+  level: string;
+  source: string;
+  eventId: number;
+  message: string;
 }
 
 export interface NativeCommandResult {
@@ -48,11 +142,19 @@ export interface KurulumNativeBridge {
   platform: string;
   openExternal: (url: string) => Promise<{ ok: boolean; error?: string }>;
   getSystemSpecs: () => Promise<NativeSystemSpecs>;
+  getLiveMetrics: () => Promise<NativeLiveMetrics>;
   getAppVersion: () => Promise<string>;
   installWinget: (wingetId: string) => Promise<NativeCommandResult>;
   upgradeWinget: (wingetId: string) => Promise<NativeCommandResult>;
   upgradeAllWinget: () => Promise<NativeCommandResult>;
+  listInstalledWinget: () => Promise<{ ok: boolean; error?: string; ids: string[] }>;
   checkWingetUpdates: () => Promise<WingetUpdatesCheckResult>;
+  getStartupItems: () => Promise<{ ok: boolean; error?: string; items: NativeStartupItem[] }>;
+  toggleStartupItem: (
+    name: string,
+    scope: 'HKCU' | 'HKLM',
+    enable: boolean
+  ) => Promise<{ ok: boolean; error?: string }>;
   checkAppUpdate: (repoSlug: string) => Promise<AppUpdateInfo>;
   downloadAndInstallUpdate: (
     downloadUrl: string,
@@ -61,6 +163,27 @@ export interface KurulumNativeBridge {
   onUpdateProgress: (callback: (payload: UpdateProgressPayload) => void) => () => void;
   runPowerShell: (command: string) => Promise<NativeCommandResult>;
   pickAndScanFolder: () => Promise<FolderScanResult | null>;
+  scanCleanupTargets: () => Promise<{ ok: boolean; error?: string; targets: NativeCleanupTarget[] }>;
+  cleanTargets: (targetIds: string[]) => Promise<{
+    ok: boolean;
+    error?: string;
+    freedBytes: number;
+    results: { id: string; ok: boolean; freedBytes: number }[];
+  }>;
+  getPerformanceState: () => Promise<{ ok: boolean; error?: string; state?: NativePerformanceState }>;
+  setServiceMode: (
+    serviceName: string,
+    action: 'disable' | 'enable' | 'manual'
+  ) => Promise<{ ok: boolean; error?: string }>;
+  runPingTest: () => Promise<{ ok: boolean; error?: string; results: NativePingResult[] }>;
+  listInstalledApps: () => Promise<{ ok: boolean; error?: string; apps: NativeInstalledApp[] }>;
+  uninstallApp: (uninstallString: string) => Promise<{ ok: boolean; error?: string }>;
+  exportDrivers: () => Promise<{ ok: boolean; canceled?: boolean; folder?: string; output?: string; error?: string }>;
+  restoreDrivers: () => Promise<{ ok: boolean; canceled?: boolean; folder?: string; output?: string; error?: string }>;
+  getWifiProfiles: () => Promise<{ ok: boolean; error?: string; profiles: NativeWifiProfile[] }>;
+  getBatteryReport: () => Promise<NativeBatteryReport>;
+  openPath: (filePath: string) => Promise<{ ok: boolean; error?: string }>;
+  getRecentErrors: () => Promise<{ ok: boolean; error?: string; events: NativeSystemErrorEvent[] }>;
 }
 
 declare global {

@@ -306,15 +306,15 @@ export function DiagnosticsView() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-[#f5f5f7]">
+          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-[#f4f6fa]">
             Donanım ve Ekran Testleri
           </h1>
-          <p className="text-sm text-[#a1a1a6] max-w-2xl">
+          <p className="text-sm text-[#9ba4b5] max-w-2xl">
             Yeni kurulum veya monitör/ekipman değişimi sonrası ölü piksel, klavye, fare tepki hızı ve stereo ses çıkışlarını doğrudan tarayıcıda test edin.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#141416] hairline self-start overflow-x-auto max-w-full">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#13161d] hairline self-start overflow-x-auto max-w-full">
           {[
             { id: 'display' as const, label: 'Ekran', icon: Maximize2 },
             { id: 'keyboard' as const, label: 'Klavye', icon: Keyboard },
@@ -329,8 +329,8 @@ export function DiagnosticsView() {
                 onClick={() => setTab(item.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press ${
                   tab === item.id
-                    ? 'bg-[#252529] text-[#f5f5f7]'
-                    : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
+                    ? 'bg-[#222834] text-[#f4f6fa]'
+                    : 'text-[#9ba4b5] hover:text-[#f4f6fa]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -344,18 +344,18 @@ export function DiagnosticsView() {
       {/* DISPLAY / DEAD PIXEL */}
       {tab === 'display' && (
         <div className="space-y-5">
-          <div className="p-6 rounded-2xl bg-[#141416] hairline space-y-4">
+          <div className="p-6 rounded-2xl bg-[#13161d] hairline space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-[#f5f5f7]">Ölü Piksel ve Işık Sızması Testi</h2>
-                <p className="text-sm text-[#a1a1a6]">
-                  Bir renge tıklayarak tam ekran testini başlatın. Ekrana tıklayarak veya ok tuşlarıyla renk değiştirin, <span className="font-mono text-[#f5f5f7]">Esc</span> ile çıkın.
+                <h2 className="text-base font-semibold text-[#f4f6fa]">Ölü Piksel ve Işık Sızması Testi</h2>
+                <p className="text-sm text-[#9ba4b5]">
+                  Bir renge tıklayarak tam ekran testini başlatın. Ekrana tıklayarak veya ok tuşlarıyla renk değiştirin, <span className="font-mono text-[#f4f6fa]">Esc</span> ile çıkın.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => startPixelTest(0)}
-                className="h-10 px-4 rounded-xl bg-[#0a84ff] hover:bg-[#3399ff] text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap self-start sm:self-auto apple-press"
+                className="h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap self-start sm:self-auto apple-press"
               >
                 <Maximize2 className="w-4 h-4" />
                 Testi Başlat
@@ -374,7 +374,7 @@ export function DiagnosticsView() {
                     className="h-20 rounded-xl hairline transition-transform group-hover:scale-[1.03]"
                     style={{ background: swatch.bg }}
                   />
-                  <p className="text-xs text-[#a1a1a6] group-hover:text-[#f5f5f7] truncate">
+                  <p className="text-xs text-[#9ba4b5] group-hover:text-[#f4f6fa] truncate">
                     {swatch.name}
                   </p>
                 </button>
@@ -387,15 +387,15 @@ export function DiagnosticsView() {
       {/* KEYBOARD TEST */}
       {tab === 'keyboard' && (
         <div className="space-y-5">
-          <div className="p-6 rounded-2xl bg-[#141416] hairline space-y-5">
+          <div className="p-6 rounded-2xl bg-[#13161d] hairline space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-[#f5f5f7]">Canlı Klavye Tuş Testi</h2>
-                <p className="text-sm text-[#a1a1a6]">
+                <h2 className="text-base font-semibold text-[#f4f6fa]">Canlı Klavye Tuş Testi</h2>
+                <p className="text-sm text-[#9ba4b5]">
                   {lastKey ? (
                     <>
-                      Son basılan tuş: <span className="font-mono text-[#f5f5f7]">{lastKey.key}</span> ({lastKey.code}) · Test edilen:{' '}
-                      <span className="tabular-nums text-[#30d158]">{pressedCodes.length}</span>
+                      Son basılan tuş: <span className="font-mono text-[#f4f6fa]">{lastKey.key}</span> ({lastKey.code}) · Test edilen:{' '}
+                      <span className="tabular-nums text-[#22c55e]">{pressedCodes.length}</span>
                     </>
                   ) : (
                     'Klavyenizde herhangi bir tuşa basarak çalışıp çalışmadığını test edin.'
@@ -409,7 +409,7 @@ export function DiagnosticsView() {
                   setActiveCodes([]);
                   setLastKey(null);
                 }}
-                className="h-9 px-3.5 rounded-xl bg-[#252529] hover:bg-[#323237] text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1.5 whitespace-nowrap self-start sm:self-auto apple-press"
+                className="h-9 px-3.5 rounded-xl bg-[#222834] hover:bg-[#2c3444] text-xs font-medium text-[#f4f6fa] inline-flex items-center gap-1.5 whitespace-nowrap self-start sm:self-auto apple-press"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Sıfırla
@@ -430,10 +430,10 @@ export function DiagnosticsView() {
                             k.wide ?? 'flex-1'
                           } ${
                             isActive
-                              ? 'bg-[#0a84ff] text-white'
+                              ? 'bg-[#3b82f6] text-white'
                               : wasPressed
-                                ? 'bg-[#1c3323] border border-[#30d158]/40 text-[#5ee080]'
-                                : 'bg-[#0b0b0d] hairline text-[#a1a1a6]'
+                                ? 'bg-[#1c3323] border border-[#22c55e]/40 text-[#4ade80]'
+                                : 'bg-[#0d0f14] hairline text-[#9ba4b5]'
                           }`}
                         >
                           {k.label}
@@ -452,25 +452,25 @@ export function DiagnosticsView() {
       {tab === 'mouse' && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-2xl bg-[#141416] hairline">
-              <p className="text-xs text-[#a1a1a6]">Anlık Polling Hızı</p>
-              <p className="text-2xl font-semibold text-[#f5f5f7] tabular-nums mt-1">{mouseHz} Hz</p>
+            <div className="p-5 rounded-2xl bg-[#13161d] hairline">
+              <p className="text-xs text-[#9ba4b5]">Anlık Polling Hızı</p>
+              <p className="text-2xl font-semibold text-[#f4f6fa] tabular-nums mt-1">{mouseHz} Hz</p>
             </div>
-            <div className="p-5 rounded-2xl bg-[#141416] hairline">
-              <p className="text-xs text-[#a1a1a6]">En Yüksek Değer</p>
-              <p className="text-2xl font-semibold text-[#0a84ff] tabular-nums mt-1">{peakMouseHz} Hz</p>
+            <div className="p-5 rounded-2xl bg-[#13161d] hairline">
+              <p className="text-xs text-[#9ba4b5]">En Yüksek Değer</p>
+              <p className="text-2xl font-semibold text-[#3b82f6] tabular-nums mt-1">{peakMouseHz} Hz</p>
             </div>
-            <div className="p-5 rounded-2xl bg-[#141416] hairline">
-              <p className="text-xs text-[#a1a1a6]">Sol / Orta / Sağ Tık</p>
-              <p className="text-xl font-semibold text-[#f5f5f7] tabular-nums mt-1.5">
+            <div className="p-5 rounded-2xl bg-[#13161d] hairline">
+              <p className="text-xs text-[#9ba4b5]">Sol / Orta / Sağ Tık</p>
+              <p className="text-xl font-semibold text-[#f4f6fa] tabular-nums mt-1.5">
                 {clicks.left} · {clicks.middle} · {clicks.right}
               </p>
             </div>
-            <div className="p-5 rounded-2xl bg-[#141416] hairline">
-              <p className="text-xs text-[#a1a1a6]">Şüpheli Çift Tık (&lt;85ms)</p>
+            <div className="p-5 rounded-2xl bg-[#13161d] hairline">
+              <p className="text-xs text-[#9ba4b5]">Şüpheli Çift Tık (&lt;85ms)</p>
               <p
                 className={`text-2xl font-semibold tabular-nums mt-1 ${
-                  clicks.doubleFast > 0 ? 'text-[#ff9f0a]' : 'text-[#30d158]'
+                  clicks.doubleFast > 0 ? 'text-[#f59e0b]' : 'text-[#22c55e]'
                 }`}
               >
                 {clicks.doubleFast}
@@ -482,12 +482,12 @@ export function DiagnosticsView() {
             onMouseMove={handleMouseMove}
             onMouseDown={handleMouseDown}
             onContextMenu={(e) => e.preventDefault()}
-            className="h-64 rounded-2xl bg-[#0b0b0d] hairline flex flex-col items-center justify-center text-center px-6 select-none cursor-crosshair transition-colors hover:bg-[#101014]"
+            className="h-64 rounded-2xl bg-[#0d0f14] hairline flex flex-col items-center justify-center text-center px-6 select-none cursor-crosshair transition-colors hover:bg-[#101014]"
           >
-            <p className="text-base font-medium text-[#f5f5f7]">
+            <p className="text-base font-medium text-[#f4f6fa]">
               Fareyi bu alanda hızlıca daire çizerek hareket ettirin
             </p>
-            <p className="text-xs text-[#76767d] mt-1.5 max-w-md">
+            <p className="text-xs text-[#6c7587] mt-1.5 max-w-md">
               Sol, sağ ve orta tuşlarla tıklayarak anahtar (switch) sağlığını ve çift tıklama sorununu kontrol edebilirsiniz.
             </p>
             <button
@@ -499,7 +499,7 @@ export function DiagnosticsView() {
                 setPeakMouseHz(0);
                 setClicks({ left: 0, middle: 0, right: 0, doubleFast: 0 });
               }}
-              className="mt-5 h-9 px-4 rounded-xl bg-[#252529] hover:bg-[#323237] text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1.5 cursor-pointer apple-press"
+              className="mt-5 h-9 px-4 rounded-xl bg-[#222834] hover:bg-[#2c3444] text-xs font-medium text-[#f4f6fa] inline-flex items-center gap-1.5 cursor-pointer apple-press"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Sayaçları Sıfırla
@@ -510,10 +510,10 @@ export function DiagnosticsView() {
 
       {/* AUDIO STEREO TEST */}
       {tab === 'audio' && (
-        <div className="p-6 rounded-2xl bg-[#141416] hairline space-y-5">
+        <div className="p-6 rounded-2xl bg-[#13161d] hairline space-y-5">
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-[#f5f5f7]">Stereo Ses ve Kanal Testi</h2>
-            <p className="text-sm text-[#a1a1a6]">
+            <h2 className="text-base font-semibold text-[#f4f6fa]">Stereo Ses ve Kanal Testi</h2>
+            <p className="text-sm text-[#9ba4b5]">
               Kulaklık veya hoparlörün sol ve sağ kanallarının doğru bağlandığını kontrol etmek için temiz bir sinüs sinyali gönderir.
             </p>
           </div>
@@ -533,12 +533,12 @@ export function DiagnosticsView() {
                   onClick={() => (active ? stopAudio() : playTone(item.id))}
                   className={`p-5 rounded-xl text-left transition-colors apple-press space-y-1 ${
                     active
-                      ? 'bg-[#0a84ff] text-white'
-                      : 'bg-[#0b0b0d] hover:bg-[#1c1c1e] hairline text-[#f5f5f7]'
+                      ? 'bg-[#3b82f6] text-white'
+                      : 'bg-[#0d0f14] hover:bg-[#1a1f28] hairline text-[#f4f6fa]'
                   }`}
                 >
                   <p className="text-sm font-semibold">{active ? 'Durdur' : item.title}</p>
-                  <p className={`text-xs ${active ? 'text-white/80' : 'text-[#76767d]'}`}>
+                  <p className={`text-xs ${active ? 'text-white/80' : 'text-[#6c7587]'}`}>
                     {item.detail}
                   </p>
                 </button>

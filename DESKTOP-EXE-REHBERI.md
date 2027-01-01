@@ -1,6 +1,11 @@
 # Kurulum Pro — Windows Masaüstü Uygulaması (.exe) ve Güncelleme Rehberi
 
-Bu proje **aynı arayüzü** kullanarak gerçek bir Windows masaüstü uygulamasına (**Electron**) ve kurulum dosyasına (**`Kurulum-Pro-Setup-1.1.0.exe`** + **`Kurulum-Pro-Portable-1.1.0.exe`**) derlenecek şekilde hazırlanmıştır.
+Bu proje **aynı arayüzü** kullanarak gerçek bir Windows masaüstü uygulamasına (**Electron**) ve kurulum dosyasına (**`Kurulum-Pro-Setup-1.3.0.exe`** + **`Kurulum-Pro-Portable-1.3.0.exe`**) derlenecek şekilde hazırlanmıştır.
+
+## v1.3.0 Yenilikleri
+- **Canlı Sistem Sağlığı & Hızlı Araçlar**: Anlık CPU/RAM kullanımı, mantıksal disk (`C:\`, `D:\`) doluluk oranları ve tek tıkla Aygıt Yöneticisi, Disk Yönetimi, Görev Yöneticisi, Hizmetler, Güç Planı, Depolama Ayarları.
+- **Windows Başlangıç Yöneticisi**: `HKCU`/`HKLM` `Run` kayıtlarını listeleme ve geri alınabilir güvenli devre dışı bırakma/etkinleştirme.
+- **Yüklü Uygulama Tarama & Sıralama**: Katalogda `Yüklüleri Tara` (`winget list`) ile kurulu uygulamaları otomatik işaretleme ve sıralama seçenekleri.
 
 ## Seçenek 1: ZIP Paketini İndirip Windows’ta Otomatik Derleme
 1. Uygulamadaki **Masaüstüne Kur → Kaynak Paketi İndir (.zip)** düğmesine tıklayın.
@@ -17,6 +22,6 @@ Kurulum Pro içinde **Güncellemeler** sekmesinden:
 - **Kurulum Pro Sürümü**: Kendi GitHub deponuzu (`kullanici/depo`) kaydedin; uygulama yeni sürümleri otomatik kontrol eder, `.exe` dosyasını indirir ve kurulum sihirbazını başlatır.
 
 Yeni bir sürüm yayınlamak için:
-1. `package.json` içindeki `version` değerini artırın (ör. `1.2.0`).
-2. `git add . && git commit -m "v1.2.0" && git tag v1.2.0 && git push && git push --tags`
+1. `package.json` içindeki `version` değerini artırın (ör. `1.2.1`).
+2. `git add . && git commit -m "v1.2.1" && git tag v1.2.1 && git push && git push --tags`
 3. GitHub Actions `.exe` dosyalarını derleyip **Releases** sayfasına otomatik yükler.

@@ -5,11 +5,14 @@ import {
   Download,
   Plus,
   RotateCcw,
+  Share2,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { PRESET_PACKS } from '../data/catalog';
 import type { NavSection, PresetPack } from '../types';
+import { triggerFileDownload } from '../utils/scripts';
+import heroGraphiteImg from '../assets/images/hero_graphite_workstation_1798823852723.jpg';
 
 interface OverviewViewProps {
   totalItems: number;
@@ -23,15 +26,13 @@ interface OverviewViewProps {
   onOpenAddModal: () => void;
   onApplyPreset: (preset: PresetPack) => void;
   onSaveProfile: (title: string, subtitle: string) => void;
+  onImportProfile: (file: File) => void;
   onDeleteProfile: (id: string) => void;
   onExportBackup: () => void;
   onImportBackup: (file: File) => void;
   onResetDefaults: () => void;
+  onNotify: (msg: string) => void;
 }
-
-import heroObsidianImg from '../assets/images/hero_obsidian_hardware_1798814621390.jpg';
-
-const HERO_IMAGE = heroObsidianImg;
 
 export function OverviewView({
   totalItems,
@@ -45,12 +46,15 @@ export function OverviewView({
   onOpenAddModal,
   onApplyPreset,
   onSaveProfile,
+  onImportProfile,
   onDeleteProfile,
   onExportBackup,
   onImportBackup,
   onResetDefaults,
+  onNotify,
 }: OverviewViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const profileInputRef = useRef<HTMLInputElement | null>(null);
   const [showProfileForm, setShowProfileForm] = useState(false);
   const [profileTitle, setProfileTitle] = useState('');
   const [profileSubtitle, setProfileSubtitle] = useState('');
@@ -70,46 +74,73 @@ export function OverviewView({
     setShowProfileForm(false);
   }
 
+  function handleExportSingleProfile(preset: PresetPack) {
+    const payload = JSON.stringify(
+      {
+        type: 'kurulum-pro-profile',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        profile: {
+          title: preset.title,
+          subtitle: preset.subtitle,
+          itemIds: preset.itemIds,
+          tweakIds: preset.tweakIds,
+        },
+      },
+      null,
+      2
+    );
+    const slug = preset.title
+      .toLowerCase()
+      .replace(/[^a-z0-9ğüşöçı]+/gi, '-')
+      .replace(/^-|-$/g, '');
+    triggerFileDownload(`profil-${slug || 'ozel'}.json`, payload, 'application/json;charset=utf-8');
+    onNotify(`${preset.title} profili JSON olarak dışa aktarıldı.`);
+  }
+
   return (
     <div className="space-y-10 animate-view-enter">
-      {/* Hero Banner */}
-      <section className="relative rounded-3xl overflow-hidden bg-black hairline min-h-[320px] flex items-center">
+      {/* Redesigned Titanium Graphite Hero */}
+      <section className="relative rounded-3xl overflow-hidden bg-[#0a0c10] hairline min-h-[340px] flex items-center">
         <img
-          src={HERO_IMAGE}
-          alt="Fırçalanmış siyah alüminyum donanım detayı"
+          src={heroGraphiteImg}
+          alt="Fırçalanmış titanyum soğutma kanatları ve hassas işlenmiş kenar"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-right opacity-90 pointer-events-none select-none"
+          className="absolute inset-0 w-full h-full object-cover object-right opacity-95 pointer-events-none select-none"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-r from-black via-black/90 md:via-black/75 to-transparent pointer-events-none"
+          className="absolute inset-0 bg-gradient-to-r from-[#08090c] via-[#08090c]/88 md:via-[#08090c]/70 to-transparent pointer-events-none"
           aria-hidden="true"
         />
         <div className="relative z-10 p-8 md:p-12 max-w-xl space-y-5">
-          <p className="text-xs font-medium tracking-wide text-[#a1a1a6]">
-            Resmi kaynaklar · Yerel çalışma · Yedeklenebilir liste
+          <p className="text-xs font-medium tracking-wide text-[#9ba4b5]">
+            Resmi kaynaklar · Tamamen yerel · Taşınabilir profiller
           </p>
-          <h1 className="text-3xl md:text-[42px] font-semibold leading-[1.12] tracking-tight text-[#f5f5f7]">
-            Format sonrası temiz başlangıç.
+          <h1 className="text-3xl md:text-[44px] font-semibold leading-[1.08] tracking-tight text-[#f4f6fa]">
+            Format sonrası tek merkezden kurulum.
           </h1>
-          <p className="text-[15px] leading-relaxed text-[#a1a1a6]">
-            Uygulamaları ve sürücüleri resmi sitelerinden toplayın, kendi profillerinizi kaydedin,
-            donanımınızı test edin ve tek PowerShell betiğiyle kurulumu tamamlayın.
+          <p className="text-[15px] leading-relaxed text-[#9ba4b5]">
+            Uygulamaları ve sürücüleri güvenle kurun, performansı ayarlayın, önbelleği temizleyin
+            ve sürücülerinizi yedekleyin.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               onClick={onOpenScript}
-              className="h-11 px-5 rounded-full bg-[#0a84ff] hover:bg-[#3399ff] text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap apple-press"
+              className="h-11 px-5 rounded-full bg-[#3b82f6] hover:bg-[#60a5fa] text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap apple-press"
             >
               <span>
-                Paketi Oluştur{selectedItemCount + selectedTweakCount > 0 ? ` (${selectedItemCount + selectedTweakCount})` : ''}
+                Paketi Aç
+                {selectedItemCount + selectedTweakCount > 0
+                  ? ` (${selectedItemCount + selectedTweakCount})`
+                  : ''}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onOpenAddModal}
-              className="h-11 px-5 rounded-full bg-[#1c1c1e]/90 hover:bg-[#252529] text-[#f5f5f7] hairline text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap apple-press"
+              className="h-11 px-5 rounded-full bg-[#1a1f28]/90 hover:bg-[#222834] text-[#f4f6fa] hairline text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap apple-press"
             >
               <Plus className="w-4 h-4" />
               <span>Özel Öğe Ekle</span>
@@ -118,72 +149,91 @@ export function OverviewView({
         </div>
       </section>
 
-      {/* Clean Unboxed KPI Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-y-6 gap-x-8 py-6 hairline-b">
+      {/* Unboxed KPI Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-y-6 gap-x-8 pb-7 hairline-b">
         <div className="space-y-1">
-          <p className="text-xs text-[#a1a1a6]">Seçili Öğe ve Ayar</p>
-          <p className="text-2xl font-semibold text-[#f5f5f7] tabular-nums">
+          <p className="text-xs text-[#9ba4b5]">Seçili Öğe ve Ayar</p>
+          <p className="text-2xl font-semibold text-[#f4f6fa] tabular-nums">
             {selectedItemCount + selectedTweakCount}
           </p>
-          <p className="text-xs text-[#76767d] tabular-nums">
-            {selectedItemCount} paket · {selectedTweakCount} optimizasyon
+          <p className="text-xs text-[#6c7587] tabular-nums">
+            {selectedItemCount} paket · {selectedTweakCount} ayar
           </p>
         </div>
 
         <div className="space-y-1">
-          <p className="text-xs text-[#a1a1a6]">Kuruldu İşaretlenen</p>
-          <p className="text-2xl font-semibold text-[#f5f5f7] tabular-nums">
+          <p className="text-xs text-[#9ba4b5]">Kuruldu İşaretlenen</p>
+          <p className="text-2xl font-semibold text-[#f4f6fa] tabular-nums">
             {installedCount}
-            <span className="text-base font-normal text-[#76767d]"> / {totalItems}</span>
+            <span className="text-base font-normal text-[#6c7587]"> / {totalItems}</span>
           </p>
-          <div className="h-1 w-full max-w-[160px] rounded-full bg-white/[0.08] overflow-hidden mt-2">
+          <div className="h-1.5 w-full max-w-[160px] rounded-full bg-white/[0.08] overflow-hidden mt-2">
             <div
-              className="h-full bg-[#30d158] rounded-full animate-bar-grow"
+              className="h-full bg-[#22c55e] rounded-full animate-bar-grow"
               style={{ width: `${progressPct}%` }}
             />
           </div>
         </div>
 
         <div className="space-y-1">
-          <p className="text-xs text-[#a1a1a6]">Katalog Boyutu</p>
-          <p className="text-2xl font-semibold text-[#f5f5f7] tabular-nums">{totalItems}</p>
-          <p className="text-xs text-[#76767d]">Doğrulanmış resmi bağlantı</p>
+          <p className="text-xs text-[#9ba4b5]">Katalog Boyutu</p>
+          <p className="text-2xl font-semibold text-[#f4f6fa] tabular-nums">{totalItems}</p>
+          <p className="text-xs text-[#6c7587]">Resmi üretici bağlantıları</p>
         </div>
 
         <div className="space-y-1">
-          <p className="text-xs text-[#a1a1a6]">Özel Öğe & Profil</p>
-          <p className="text-2xl font-semibold text-[#f5f5f7] tabular-nums">
+          <p className="text-xs text-[#9ba4b5]">Özel Öğe & Profil</p>
+          <p className="text-2xl font-semibold text-[#f4f6fa] tabular-nums">
             {customCount} · {customProfiles.length}
           </p>
-          <p className="text-xs text-[#76767d]">Tarayıcıda yerel saklanır</p>
+          <p className="text-xs text-[#6c7587]">Yerel depolanır</p>
         </div>
       </section>
 
-      {/* Preset Packs + Save Custom Profile */}
+      {/* Preset Packs + Shareable Custom Profiles */}
       <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold text-[#f5f5f7]">Kurulum Profilleri</h2>
-            <p className="text-sm text-[#a1a1a6] mt-1">
-              Hazır profilleri uygulayın veya mevcut seçimlerinizi "Ev PC / İş Laptopu" gibi özel profil olarak kaydedin.
+            <h2 className="text-xl font-semibold text-[#f4f6fa]">Hazır ve Kayıtlı Profiller</h2>
+            <p className="text-sm text-[#9ba4b5] mt-1">
+              Tek tıkla uygulayın, kendi kurulum profilinizi kaydedin veya JSON dosyası olarak paylaşın.
             </p>
           </div>
-          <div className="flex items-center gap-3 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => profileInputRef.current?.click()}
+              className="h-9 px-3.5 rounded-xl bg-[#1a1f28] hover:bg-[#222834] hairline text-xs font-medium text-[#f4f6fa] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#9ba4b5]" />
+              Profil İçe Aktar
+            </button>
             <button
               type="button"
               onClick={() => setShowProfileForm((v) => !v)}
-              className="h-9 px-3.5 rounded-xl bg-[#1c1c1e] hover:bg-[#252529] hairline text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+              className="h-9 px-3.5 rounded-xl bg-[#1a1f28] hover:bg-[#222834] hairline text-xs font-medium text-[#f4f6fa] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
             >
-              <BookmarkPlus className="w-3.5 h-3.5 text-[#0a84ff]" />
+              <BookmarkPlus className="w-3.5 h-3.5 text-[#3b82f6]" />
               Mevcut Seçimi Kaydet
             </button>
+            <input
+              ref={profileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onImportProfile(file);
+                e.target.value = '';
+              }}
+            />
           </div>
         </div>
 
         {showProfileForm && (
           <form
             onSubmit={handleSaveNewProfile}
-            className="p-5 rounded-2xl bg-[#141416] hairline flex flex-col sm:flex-row items-stretch sm:items-center gap-3 animate-modal-enter"
+            className="p-5 rounded-2xl kp-surface flex flex-col sm:flex-row items-stretch sm:items-center gap-3 animate-modal-enter"
           >
             <input
               type="text"
@@ -191,27 +241,27 @@ export function OverviewView({
               onChange={(e) => setProfileTitle(e.target.value)}
               placeholder="Profil adı (Örn: Ev PC)"
               autoFocus
-              className="flex-1 h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] placeholder:text-[#76767d] focus:border-[#0a84ff] focus:outline-none"
+              className="flex-1 h-10 px-3 rounded-xl bg-[#0a0c10] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none"
             />
             <input
               type="text"
               value={profileSubtitle}
               onChange={(e) => setProfileSubtitle(e.target.value)}
               placeholder="Kısa açıklama (isteğe bağlı)"
-              className="flex-[1.5] h-10 px-3 rounded-xl bg-[#0b0b0d] hairline text-sm text-[#f5f5f7] placeholder:text-[#76767d] focus:border-[#0a84ff] focus:outline-none"
+              className="flex-[1.5] h-10 px-3 rounded-xl bg-[#0a0c10] hairline text-sm text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none"
             />
             <div className="flex items-center gap-2">
               <button
                 type="submit"
                 disabled={selectedItemCount + selectedTweakCount === 0}
-                className="h-10 px-4 rounded-xl bg-[#0a84ff] hover:bg-[#3399ff] disabled:opacity-40 text-white text-xs font-medium whitespace-nowrap apple-press"
+                className="h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] disabled:opacity-40 text-white text-xs font-medium whitespace-nowrap apple-press"
               >
                 Kaydet
               </button>
               <button
                 type="button"
                 onClick={() => setShowProfileForm(false)}
-                className="h-10 px-3 rounded-xl text-xs text-[#a1a1a6] hover:text-white"
+                className="h-10 px-3 rounded-xl text-xs text-[#9ba4b5] hover:text-white"
               >
                 İptal
               </button>
@@ -219,37 +269,48 @@ export function OverviewView({
           </form>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {allProfiles.map((preset) => (
             <div
               key={preset.id}
-              className="flex flex-col justify-between p-6 rounded-2xl bg-[#141416] hover:bg-[#1a1a1d] hairline transition-colors duration-200"
+              className="flex flex-col justify-between p-5 rounded-2xl kp-surface kp-surface-hover transition-colors duration-200"
             >
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-[#76767d] tabular-nums">
+                  <p className="text-xs text-[#6c7587] tabular-nums">
                     {preset.isCustom ? 'Özel · ' : ''}
                     {preset.itemIds.length} öğe · {preset.tweakIds.length} ayar
                   </p>
-                  {preset.isCustom && (
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => onDeleteProfile(preset.id)}
-                      aria-label={`${preset.title} profilini sil`}
-                      className="p-1 rounded-lg text-[#76767d] hover:text-[#ff453a] hover:bg-[#252529]"
+                      onClick={() => handleExportSingleProfile(preset)}
+                      title="Profili JSON olarak paylaş"
+                      aria-label={`${preset.title} profilini dışa aktar`}
+                      className="p-1.5 rounded-lg text-[#6c7587] hover:text-[#f4f6fa] hover:bg-[#222834]"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Share2 className="w-3.5 h-3.5" />
                     </button>
-                  )}
+                    {preset.isCustom && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteProfile(preset.id)}
+                        aria-label={`${preset.title} profilini sil`}
+                        className="p-1.5 rounded-lg text-[#6c7587] hover:text-[#ef4444] hover:bg-[#222834]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <h3 className="text-lg font-semibold text-[#f5f5f7]">{preset.title}</h3>
-                <p className="text-sm leading-relaxed text-[#a1a1a6]">{preset.subtitle}</p>
+                <h3 className="text-base font-semibold text-[#f4f6fa]">{preset.title}</h3>
+                <p className="text-xs leading-relaxed text-[#9ba4b5]">{preset.subtitle}</p>
               </div>
-              <div className="pt-6">
+              <div className="pt-5">
                 <button
                   type="button"
                   onClick={() => onApplyPreset(preset)}
-                  className="w-full h-10 px-4 rounded-xl bg-[#252529] hover:bg-[#0a84ff] text-[#f5f5f7] hover:text-white text-sm font-medium whitespace-nowrap apple-press"
+                  className="w-full h-9 px-4 rounded-xl bg-[#222834] hover:bg-[#3b82f6] text-[#f4f6fa] hover:text-white text-xs font-medium whitespace-nowrap apple-press"
                 >
                   Profili Uygula
                 </button>
@@ -260,85 +321,85 @@ export function OverviewView({
       </section>
 
       {/* Quick Jump Grid */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <button
           type="button"
-          onClick={() => onNavigate('drivers')}
-          className="text-left p-5 rounded-2xl bg-[#0e0e10] hover:bg-[#161618] hairline transition-colors apple-press flex flex-col justify-between gap-4"
+          onClick={() => onNavigate('performance')}
+          className="text-left p-5 rounded-2xl kp-surface kp-surface-hover transition-colors apple-press flex flex-col justify-between gap-4"
         >
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-[#f5f5f7]">Resmi Sürücüler</h3>
-            <p className="text-xs leading-relaxed text-[#a1a1a6]">
-              GPU, chipset ve zorunlu çalışma zamanı paketleri.
+            <h3 className="text-sm font-semibold text-[#f4f6fa]">Oyun & Performans</h3>
+            <p className="text-xs leading-relaxed text-[#9ba4b5]">
+              Güç planı, Oyun Modu, servisler ve canlı ping testi.
             </p>
           </div>
-          <span className="text-xs font-medium text-[#0a84ff] inline-flex items-center gap-1">
+          <span className="text-xs font-medium text-[#60a5fa] inline-flex items-center gap-1">
             Aç <ArrowRight className="w-3.5 h-3.5" />
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => onNavigate('diagnostics')}
-          className="text-left p-5 rounded-2xl bg-[#0e0e10] hover:bg-[#161618] hairline transition-colors apple-press flex flex-col justify-between gap-4"
+          onClick={() => onNavigate('cleaner')}
+          className="text-left p-5 rounded-2xl kp-surface kp-surface-hover transition-colors apple-press flex flex-col justify-between gap-4"
         >
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-[#f5f5f7]">Donanım Testleri</h3>
-            <p className="text-xs leading-relaxed text-[#a1a1a6]">
+            <h3 className="text-sm font-semibold text-[#f4f6fa]">Temp Temizleyici</h3>
+            <p className="text-xs leading-relaxed text-[#9ba4b5]">
+              Gerçek önbellek boyutlarını tara ve güvenle sil.
+            </p>
+          </div>
+          <span className="text-xs font-medium text-[#60a5fa] inline-flex items-center gap-1">
+            Tara <ArrowRight className="w-3.5 h-3.5" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('maintenance')}
+          className="text-left p-5 rounded-2xl kp-surface kp-surface-hover transition-colors apple-press flex flex-col justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold text-[#f4f6fa]">Bakım & Yedekleme</h3>
+            <p className="text-xs leading-relaxed text-[#9ba4b5]">
+              Program kaldır, sürücü/Wi-Fi yedekle, SFC/pil raporu al.
+            </p>
+          </div>
+          <span className="text-xs font-medium text-[#60a5fa] inline-flex items-center gap-1">
+            Yönet <ArrowRight className="w-3.5 h-3.5" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('diagnostics')}
+          className="text-left p-5 rounded-2xl kp-surface kp-surface-hover transition-colors apple-press flex flex-col justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold text-[#f4f6fa]">Donanım Testleri</h3>
+            <p className="text-xs leading-relaxed text-[#9ba4b5]">
               Ölü piksel, klavye, fare Hz ve stereo ses testi.
             </p>
           </div>
-          <span className="text-xs font-medium text-[#0a84ff] inline-flex items-center gap-1">
+          <span className="text-xs font-medium text-[#60a5fa] inline-flex items-center gap-1">
             Test et <ArrowRight className="w-3.5 h-3.5" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('checklist')}
-          className="text-left p-5 rounded-2xl bg-[#0e0e10] hover:bg-[#161618] hairline transition-colors apple-press flex flex-col justify-between gap-4"
-        >
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-[#f5f5f7]">Kontrol Listesi</h3>
-            <p className="text-xs leading-relaxed text-[#a1a1a6]">
-              XMP, Hz, güncelleme ve geri yükleme noktası adımları.
-            </p>
-          </div>
-          <span className="text-xs font-medium text-[#0a84ff] inline-flex items-center gap-1">
-            İlerle <ArrowRight className="w-3.5 h-3.5" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('cleaner')}
-          className="text-left p-5 rounded-2xl bg-[#0e0e10] hover:bg-[#161618] hairline transition-colors apple-press flex flex-col justify-between gap-4"
-        >
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-[#f5f5f7]">Temizlik & DNS</h3>
-            <p className="text-xs leading-relaxed text-[#a1a1a6]">
-              Klasör analizi, önbellek temizliği ve ağ araçları.
-            </p>
-          </div>
-          <span className="text-xs font-medium text-[#0a84ff] inline-flex items-center gap-1">
-            İncele <ArrowRight className="w-3.5 h-3.5" />
           </span>
         </button>
       </section>
 
-      {/* Portable Backup Bar */}
-      <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl bg-[#141416] hairline">
+      {/* Portable Full Backup Bar */}
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl kp-surface">
         <div className="space-y-1">
-          <h3 className="text-base font-semibold text-[#f5f5f7]">USB İçin Liste ve Profil Yedekleme</h3>
-          <p className="text-sm text-[#a1a1a6]">
-            Eklediğiniz özel uygulamaları, profilleri ve kontrol listesi ilerlemenizi JSON olarak saklayıp geri yükleyin.
+          <h3 className="text-base font-semibold text-[#f4f6fa]">Tam Liste ve Ayar Yedekleme</h3>
+          <p className="text-sm text-[#9ba4b5]">
+            Tüm özel uygulamalarınızı, profillerinizi ve kontrol listesi ilerlemenizi tek JSON dosyasında saklayın.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onExportBackup}
-            className="h-9 px-4 rounded-xl bg-[#252529] hover:bg-[#323236] text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+            className="h-9 px-4 rounded-xl bg-[#222834] hover:bg-[#2c3444] text-[#f4f6fa] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
           >
             <Download className="w-3.5 h-3.5" />
             Dışa Aktar
@@ -346,7 +407,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="h-9 px-4 rounded-xl bg-[#252529] hover:bg-[#323236] text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+            className="h-9 px-4 rounded-xl bg-[#222834] hover:bg-[#2c3444] text-[#f4f6fa] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
           >
             <Upload className="w-3.5 h-3.5" />
             İçe Aktar
@@ -354,7 +415,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={onResetDefaults}
-            className="h-9 px-3 rounded-xl text-[#a1a1a6] hover:text-[#f5f5f7] hover:bg-[#252529] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+            className="h-9 px-3 rounded-xl text-[#9ba4b5] hover:text-[#f4f6fa] hover:bg-[#222834] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
             title="Varsayılan listeye sıfırla"
           >
             <RotateCcw className="w-3.5 h-3.5" />

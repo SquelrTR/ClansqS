@@ -3,12 +3,14 @@ import {
   Activity,
   Cpu,
   Download,
+  Gauge,
   HardDrive,
   LayoutGrid,
   ListChecks,
   RefreshCw,
   Sparkles,
   Terminal,
+  Wrench,
 } from 'lucide-react';
 import {
   DEFAULT_CHECKLIST,
@@ -21,7 +23,9 @@ import { CatalogView } from './components/CatalogView';
 import { ChecklistView } from './components/ChecklistView';
 import { CleanerView } from './components/CleanerView';
 import { DiagnosticsView } from './components/DiagnosticsView';
+import { MaintenanceView } from './components/MaintenanceView';
 import { OverviewView } from './components/OverviewView';
+import { PerformanceView } from './components/PerformanceView';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { ScriptDrawer } from './components/ScriptDrawer';
 import { SystemView } from './components/SystemView';
@@ -64,15 +68,23 @@ function loadJsonArray<T>(key: string, fallback: T[]): T[] {
   }
 }
 
-const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: typeof LayoutGrid }[] = [
-  { id: 'overview', label: 'Genel Bakış', shortLabel: 'Genel', icon: LayoutGrid },
-  { id: 'apps', label: 'Uygulamalar', shortLabel: 'Uygulama', icon: Download },
-  { id: 'drivers', label: 'Sürücüler', shortLabel: 'Sürücü', icon: HardDrive },
-  { id: 'system', label: 'Sistem Özellikleri', shortLabel: 'Sistem', icon: Cpu },
-  { id: 'diagnostics', label: 'Donanım Testleri', shortLabel: 'Test', icon: Activity },
-  { id: 'cleaner', label: 'Temizlik & Ağ', shortLabel: 'Temizlik', icon: Sparkles },
-  { id: 'updates', label: 'Güncellemeler', shortLabel: 'Güncelle', icon: RefreshCw },
-  { id: 'checklist', label: 'Kontrol Listesi', shortLabel: 'Liste', icon: ListChecks },
+const NAV_ITEMS: {
+  id: NavSection;
+  label: string;
+  shortLabel: string;
+  group: 'Kurulum' | 'Sistem';
+  icon: typeof LayoutGrid;
+}[] = [
+  { id: 'overview', label: 'Genel Bakış', shortLabel: 'Genel', group: 'Kurulum', icon: LayoutGrid },
+  { id: 'apps', label: 'Uygulamalar', shortLabel: 'Uygulama', group: 'Kurulum', icon: Download },
+  { id: 'drivers', label: 'Sürücüler', shortLabel: 'Sürücü', group: 'Kurulum', icon: HardDrive },
+  { id: 'checklist', label: 'Kontrol Listesi', shortLabel: 'Liste', group: 'Kurulum', icon: ListChecks },
+  { id: 'system', label: 'Sistem Özellikleri', shortLabel: 'Sistem', group: 'Sistem', icon: Cpu },
+  { id: 'performance', label: 'Oyun & Performans', shortLabel: 'Performans', group: 'Sistem', icon: Gauge },
+  { id: 'cleaner', label: 'Temizlik & Ağ', shortLabel: 'Temizlik', group: 'Sistem', icon: Sparkles },
+  { id: 'maintenance', label: 'Bakım & Araçlar', shortLabel: 'Bakım', group: 'Sistem', icon: Wrench },
+  { id: 'diagnostics', label: 'Donanım Testleri', shortLabel: 'Test', group: 'Sistem', icon: Activity },
+  { id: 'updates', label: 'Güncellemeler', shortLabel: 'Güncelle', group: 'Sistem', icon: RefreshCw },
 ];
 
 export default function App() {
@@ -320,6 +332,38 @@ export default function App() {
     if (found) notify(`${found.title} profili silindi.`);
   }
 
+  function handleImportProfile(file: File) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        const src = parsed.profile || parsed;
+        if (!src || typeof src.title !== 'string' || !Array.isArray(src.itemIds)) {
+          notify('Geçersiz profil dosyası.');
+          return;
+        }
+        const profile: PresetPack = {
+          id: `profile-${Date.now()}`,
+          title: src.title.trim() || 'İçe Aktarılan Profil',
+          subtitle:
+            typeof src.subtitle === 'string' && src.subtitle.trim()
+              ? src.subtitle.trim()
+              : `${src.itemIds.length} öğe içeren paylaşılan profil.`,
+          itemIds: src.itemIds.filter((x: unknown): x is string => typeof x === 'string'),
+          tweakIds: Array.isArray(src.tweakIds)
+            ? src.tweakIds.filter((x: unknown): x is string => typeof x === 'string')
+            : [],
+          isCustom: true,
+        };
+        setCustomProfiles((prev) => [profile, ...prev]);
+        notify(`${profile.title} profili içe aktarıldı.`);
+      } catch {
+        notify('Profil dosyası okunamadı.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
   function handleToggleChecklist(id: string) {
     setCompletedChecklistIds((prev) =>
       prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
@@ -430,16 +474,16 @@ export default function App() {
   const desktopMode = isDesktopApp();
 
   return (
-    <div className="min-h-screen bg-black text-[#f5f5f7] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#08090c] text-[#f4f6fa] flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#0b0b0d] hairline-r">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#0d0f14]/95 hairline-r">
         <div
           className={`px-6 h-16 flex items-center hairline-b ${desktopMode ? 'desktop-drag' : ''}`}
         >
           <button
             type="button"
             onClick={() => setSection('overview')}
-            className={`text-[17px] font-semibold tracking-tight text-[#f5f5f7] whitespace-nowrap shrink-0 ${
+            className={`text-[17px] font-semibold tracking-tight text-[#f4f6fa] whitespace-nowrap shrink-0 ${
               desktopMode ? 'desktop-no-drag' : ''
             }`}
           >
@@ -447,32 +491,43 @@ export default function App() {
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Ana menü">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = section === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSection(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`w-full h-10 px-3 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap apple-press ${
-                  active
-                    ? 'bg-[#1c1c1e] text-[#f5f5f7]'
-                    : 'text-[#a1a1a6] hover:text-[#f5f5f7] hover:bg-[#141416]'
-                }`}
-              >
-                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#0a84ff]' : 'text-[#76767d]'}`} />
-                <span className="truncate">{item.label}</span>
-                {item.id === 'updates' && availableAppUpdate?.hasUpdate && (
-                  <span className="ml-auto text-[11px] font-mono text-[#0a84ff] shrink-0">
-                    v{availableAppUpdate.latestVersion}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <nav className="flex-1 p-3 space-y-5 overflow-y-auto" aria-label="Ana menü">
+          {(['Kurulum', 'Sistem'] as const).map((group) => (
+            <div key={group} className="space-y-1">
+              <p className="px-3 pb-1 text-[11px] font-medium text-[#6c7587] tracking-wide">
+                {group}
+              </p>
+              {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSection(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`w-full h-9 px-3 rounded-xl flex items-center gap-3 text-[13px] font-medium transition-colors whitespace-nowrap apple-press ${
+                      active
+                        ? 'bg-[#1a1f28] text-[#f4f6fa] border border-white/[0.08]'
+                        : 'text-[#9ba4b5] hover:text-[#f4f6fa] hover:bg-[#13161d] border border-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        active ? 'text-[#3b82f6]' : 'text-[#6c7587]'
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                    {item.id === 'updates' && availableAppUpdate?.hasUpdate && (
+                      <span className="ml-auto text-[11px] font-mono text-[#60a5fa] shrink-0">
+                        v{availableAppUpdate.latestVersion}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="p-4 hairline-t space-y-2.5">
@@ -480,7 +535,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setScriptDrawerOpen(true)}
-            className="w-full h-11 px-4 rounded-xl bg-[#0a84ff] hover:bg-[#3399ff] text-white text-sm font-medium inline-flex items-center justify-between whitespace-nowrap apple-press"
+            className="w-full h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] text-white text-sm font-medium inline-flex items-center justify-between whitespace-nowrap apple-press"
           >
             <span className="inline-flex items-center gap-2">
               <Terminal className="w-4 h-4" />
@@ -505,13 +560,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSection('overview')}
-              className={`lg:hidden text-[16px] font-semibold tracking-tight text-[#f5f5f7] whitespace-nowrap shrink-0 ${
+              className={`lg:hidden text-[16px] font-semibold tracking-tight text-[#f4f6fa] whitespace-nowrap shrink-0 ${
                 desktopMode ? 'desktop-no-drag' : ''
               }`}
             >
               Kurulum Pro
             </button>
-            <p className="hidden lg:block text-sm font-medium text-[#a1a1a6] truncate">
+            <p className="hidden lg:block text-sm font-medium text-[#9ba4b5] truncate">
               {NAV_ITEMS.find((i) => i.id === section)?.label}
             </p>
           </div>
@@ -523,9 +578,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setScriptDrawerOpen(true)}
-              className="h-9 px-3.5 rounded-full bg-[#1c1c1e] hover:bg-[#252529] hairline text-[#f5f5f7] text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press"
+              className="h-9 px-3.5 rounded-full bg-[#1a1f28] hover:bg-[#222834] hairline text-[#f4f6fa] text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 apple-press"
             >
-              <Terminal className="w-3.5 h-3.5 text-[#0a84ff]" />
+              <Terminal className="w-3.5 h-3.5 text-[#3b82f6]" />
               <span>Paket ({totalPacketCount})</span>
             </button>
           </div>
@@ -534,7 +589,7 @@ export default function App() {
         {/* Mobile Compact Tab Bar */}
         <nav
           aria-label="Mobil menü"
-          className="lg:hidden flex items-center gap-1 px-3 py-2 bg-[#0b0b0d] hairline-b overflow-x-auto"
+          className="lg:hidden flex items-center gap-1 px-3 py-2 bg-[#0d0f14] hairline-b overflow-x-auto"
         >
           {NAV_ITEMS.map((item) => {
             const active = section === item.id;
@@ -546,8 +601,8 @@ export default function App() {
                 aria-current={active ? 'page' : undefined}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                   active
-                    ? 'bg-[#1c1c1e] text-[#f5f5f7]'
-                    : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
+                    ? 'bg-[#1a1f28] text-[#f4f6fa]'
+                    : 'text-[#9ba4b5] hover:text-[#f4f6fa]'
                 }`}
               >
                 {item.shortLabel}
@@ -557,7 +612,7 @@ export default function App() {
         </nav>
 
         {/* Main Viewport */}
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-8 lg:py-10">
+        <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 py-8 lg:py-10">
           {section === 'overview' && (
             <OverviewView
               totalItems={allItems.length}
@@ -571,10 +626,12 @@ export default function App() {
               onOpenAddModal={() => handleOpenAdd('app')}
               onApplyPreset={handleApplyPreset}
               onSaveProfile={handleSaveProfile}
+              onImportProfile={handleImportProfile}
               onDeleteProfile={handleDeleteProfile}
               onExportBackup={handleExportBackup}
               onImportBackup={handleImportBackup}
               onResetDefaults={handleResetDefaults}
+              onNotify={notify}
             />
           )}
 
@@ -624,6 +681,10 @@ export default function App() {
 
           {section === 'system' && <SystemView onNotify={notify} />}
 
+          {section === 'performance' && <PerformanceView onNotify={notify} />}
+
+          {section === 'maintenance' && <MaintenanceView onNotify={notify} />}
+
           {section === 'diagnostics' && <DiagnosticsView />}
 
           {section === 'cleaner' && (
@@ -660,7 +721,7 @@ export default function App() {
         </main>
 
         {/* Quiet Footer */}
-        <footer className="px-4 sm:px-6 lg:px-10 py-6 hairline-t text-xs text-[#76767d] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <footer className="px-4 sm:px-6 lg:px-10 py-6 hairline-t text-xs text-[#6c7587] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span>Kurulum Pro · Tüm bağlantılar üreticilerin resmi web sitelerine yönlendirir.</span>
           <span>Özel listeniz, profilleriniz ve testleriniz yalnızca cihazınızda çalışır.</span>
         </footer>
@@ -705,7 +766,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[60] px-4 py-2.5 rounded-full bg-[#1c1c1e]/95 backdrop-blur-xl hairline text-sm font-medium text-[#f5f5f7] shadow-2xl whitespace-nowrap animate-toast"
+          className="fixed bottom-6 left-1/2 z-[60] px-4 py-2.5 rounded-full bg-[#1a1f28]/95 backdrop-blur-xl hairline text-sm font-medium text-[#f4f6fa] shadow-2xl whitespace-nowrap animate-toast"
         >
           {toast}
         </div>

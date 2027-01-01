@@ -473,6 +473,210 @@ ipcMain.handle('kp:upgrade-all-winget', async () => {
   );
 });
 
+// IPC: Live CPU, RAM & logical drive space monitor
+function sampleCpuUsageMs(delayMs = 220) {
+  return new Promise((resolve) => {
+    const start = os.cpus().map((c) => c.times);
+    setTimeout(() => {
+      const end = os.cpus().map((c) => c.times);
+      let idleDiff = 0;
+      let totalDiff = 0;
+      for (let i = 0; i < Math.min(start.length, end.length); i += 1) {
+        const sTotal = start[i].user + start[i].nice + start[i].sys + start[i].idle + start[i].irq;
+        const eTotal = end[i].user + end[i].nice + end[i].sys + end[i].idle + end[i].irq;
+        idleDiff += end[i].idle - start[i].idle;
+        totalDiff += eTotal - sTotal;
+      }
+      const pct = totalDiff > 0 ? Math.max(0, Math.min(100, Math.round((1 - idleDiff / totalDiff) * 100))) : 0;
+      resolve(pct);
+    }, delayMs);
+  });
+}
+
+ipcMain.handle('kp:get-live-metrics', async () => {
+  const totalBytes = os.totalmem();
+  const freeBytes = os.freemem();
+  const usedBytes = Math.max(0, totalBytes - freeBytes);
+  const cpuPercent = await sampleCpuUsageMs(200);
+  const drives = [];
+
+  if (process.platform === 'win32') {
+    const psExe = resolvePowerShellExe();
+    const q = `@(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | Select-Object DeviceID, VolumeName, @{n='TotalGB';e={[math]::Round($_.Size/1GB,1)}}, @{n='FreeGB';e={[math]::Round($_.FreeSpace/1GB,1)}}) | ConvertTo-Json -Compress`;
+    const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', q], 10000);
+    if (res.ok && res.stdout) {
+      try {
+        const parsed = JSON.parse(res.stdout);
+        const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+        for (const d of arr) {
+          const totalGb = Number(d.TotalGB) || 0;
+          const freeGb = Number(d.FreeGB) || 0;
+          const usedGb = Number(Math.max(0, totalGb - freeGb).toFixed(1));
+          if (totalGb > 0) {
+            drives.push({
+              letter: String(d.DeviceID || ''),
+              label: String(d.VolumeName || ''),
+              totalGb,
+              freeGb,
+              usedGb,
+              usedPercent: Math.round((usedGb / totalGb) * 100),
+            });
+          }
+        }
+      } catch {
+        // Ignore parse error
+      }
+    }
+  }
+
+  return {
+    cpuPercent,
+    totalRamGb: Number((totalBytes / 1024 ** 3).toFixed(1)),
+    usedRamGb: Number((usedBytes / 1024 ** 3).toFixed(1)),
+    ramPercent: totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 100) : 0,
+    uptimeHours: Number((os.uptime() / 3600).toFixed(1)),
+    drives,
+    timestamp: Date.now(),
+  };
+});
+
+// IPC: List installed Winget package IDs to auto-mark catalog items
+ipcMain.handle('kp:list-installed-winget', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Winget yalnızca Windows üzerinde çalışır.', ids: [] };
+  }
+  const wingetExe = resolveWingetExe();
+  const res = await runCommandAsync(
+    wingetExe,
+    ['list', '--accept-source-agreements', '--disable-interactivity'],
+    90000
+  );
+  const lines = String(res.stdout || '').split(/\r?\n/).map((l) => l.replace(/\r/g, ''));
+  const sepIdx = lines.findIndex((l) => /^-{10,}$/.test(l.trim()));
+  if (sepIdx <= 0) {
+    return { ok: false, error: res.stderr || 'Yüklü paket listesi okunamadı.', ids: [] };
+  }
+  const header = lines[sepIdx - 1];
+  const cols = [];
+  const colRegex = /\S+(?:\s\S+)*/g;
+  let match;
+  while ((match = colRegex.exec(header)) !== null) {
+    cols.push({ label: match[0], start: match.index });
+  }
+  if (cols.length < 2) {
+    return { ok: false, error: 'Winget çıktısı ayrıştırılamadı.', ids: [] };
+  }
+  const ids = new Set();
+  for (let i = sepIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.trim() || cols[1].start >= line.length) continue;
+    const end = cols.length > 2 ? cols[2].start : line.length;
+    const id = line.slice(cols[1].start, Math.min(end, line.length)).trim();
+    if (id && /^[A-Za-z0-9._+-]+$/.test(id)) {
+      ids.add(id.toLowerCase());
+    }
+  }
+  return { ok: true, ids: Array.from(ids) };
+});
+
+// IPC: Read real Windows startup registry entries (active + safely disabled)
+ipcMain.handle('kp:get-startup-items', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Başlangıç yöneticisi yalnızca Windows üzerinde çalışır.', items: [] };
+  }
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    $items = @();
+    $specs = @(
+      @{ Path='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'; Scope='HKCU'; Enabled=$true },
+      @{ Path='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'; Scope='HKLM'; Enabled=$true },
+      @{ Path='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunDisabled_KurulumPro'; Scope='HKCU'; Enabled=$false },
+      @{ Path='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunDisabled_KurulumPro'; Scope='HKLM'; Enabled=$false }
+    );
+    foreach ($s in $specs) {
+      if (Test-Path -LiteralPath $s.Path) {
+        $props = Get-ItemProperty -LiteralPath $s.Path;
+        foreach ($p in $props.PSObject.Properties) {
+          if ($p.Name -notlike 'PS*') {
+            $items += [pscustomobject]@{
+              name = [string]$p.Name;
+              command = [string]$p.Value;
+              scope = $s.Scope;
+              enabled = $s.Enabled;
+            };
+          }
+        }
+      }
+    }
+    $items | ConvertTo-Json -Compress
+  `;
+  const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 15000);
+  if (!res.ok) {
+    return { ok: false, error: res.stderr || 'Başlangıç öğeleri okunamadı.', items: [] };
+  }
+  try {
+    const parsed = res.stdout ? JSON.parse(res.stdout) : [];
+    const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+    return { ok: true, items: arr };
+  } catch {
+    return { ok: true, items: [] };
+  }
+});
+
+// IPC: Safely toggle a Windows startup item without deleting it
+ipcMain.handle('kp:toggle-startup-item', async (_event, name, scope, enable) => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
+  }
+  if (scope !== 'HKCU' && scope !== 'HKLM') {
+    return { ok: false, error: 'Geçersiz kayıt konumu.' };
+  }
+  if (typeof name !== 'string' || !name.trim() || name.length > 200) {
+    return { ok: false, error: 'Geçersiz öğe adı.' };
+  }
+  const psExe = resolvePowerShellExe();
+  const basePath = `${scope}:\\Software\\Microsoft\\Windows\\CurrentVersion`;
+  const srcSub = enable ? 'RunDisabled_KurulumPro' : 'Run';
+  const dstSub = enable ? 'Run' : 'RunDisabled_KurulumPro';
+  const ps = `
+    $ErrorActionPreference = 'Stop';
+    $src = $env:KP_SRC;
+    $dst = $env:KP_DST;
+    $nm = $env:KP_NAME;
+    $val = (Get-ItemProperty -LiteralPath $src -Name $nm).$nm;
+    if (-not (Test-Path -LiteralPath $dst)) { New-Item -Path $dst -Force | Out-Null };
+    New-ItemProperty -LiteralPath $dst -Name $nm -Value $val -PropertyType String -Force | Out-Null;
+    Remove-ItemProperty -LiteralPath $src -Name $nm -Force;
+    Write-Output 'OK';
+  `;
+  return new Promise((resolve) => {
+    execFile(
+      psExe,
+      ['-NoProfile', '-Command', ps],
+      {
+        windowsHide: true,
+        timeout: 15000,
+        env: {
+          ...process.env,
+          KP_SRC: `${basePath}\\${srcSub}`,
+          KP_DST: `${basePath}\\${dstSub}`,
+          KP_NAME: name,
+        },
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          resolve({
+            ok: false,
+            error: String(stderr || error.message || 'İşlem başarısız oldu (Yönetici izni gerekebilir).').trim(),
+          });
+        } else {
+          resolve({ ok: true, stdout: String(stdout || '').trim() });
+        }
+      }
+    );
+  });
+});
+
 // IPC: Check Kurulum Pro self-update from GitHub Releases
 ipcMain.handle('kp:check-app-update', async (_event, repoSlug) => {
   const currentVersion = app.getVersion();
@@ -656,4 +860,593 @@ ipcMain.handle('kp:pick-and-scan-folder', async () => {
       .slice(0, 10),
     scannedAt: Date.now(),
   };
+});
+
+// ============================================================
+// v1.3.0 IPC HANDLERS
+// ============================================================
+
+function measureFolderStats(dirPath, maxFiles = 20000) {
+  let bytes = 0;
+  let files = 0;
+  if (!dirPath || !fs.existsSync(dirPath)) return { bytes: 0, files: 0, exists: false };
+
+  function walk(cur, depth) {
+    if (depth > 6 || files >= maxFiles) return;
+    let items;
+    try {
+      items = fs.readdirSync(cur, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const d of items) {
+      if (files >= maxFiles) break;
+      const full = path.join(cur, d.name);
+      if (d.isDirectory()) {
+        walk(full, depth + 1);
+      } else if (d.isFile()) {
+        try {
+          bytes += fs.statSync(full).size;
+          files += 1;
+        } catch {
+          // locked file
+        }
+      }
+    }
+  }
+  walk(dirPath, 0);
+  return { bytes, files, exists: true };
+}
+
+function getCleanupTargetDefinitions() {
+  const localApp = process.env.LOCALAPPDATA || '';
+  const winDir = process.env.SystemRoot || 'C:\\Windows';
+  const tempDir = os.tmpdir();
+
+  const browserCacheDirs = [
+    path.join(localApp, 'Google', 'Chrome', 'User Data', 'Default', 'Cache'),
+    path.join(localApp, 'Google', 'Chrome', 'User Data', 'Default', 'Code Cache'),
+    path.join(localApp, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache'),
+    path.join(localApp, 'Microsoft', 'Edge', 'User Data', 'Default', 'Code Cache'),
+    path.join(localApp, 'BraveSoftware', 'Brave-Browser', 'User Data', 'Default', 'Cache'),
+  ];
+
+  return [
+    {
+      id: 'user-temp',
+      name: 'Kullanıcı Geçici Dosyaları (%TEMP%)',
+      description: 'Uygulamaların oluşturduğu geçici kurulum ve çalışma dosyaları.',
+      paths: [tempDir],
+      requiresAdmin: false,
+      type: 'dir',
+    },
+    {
+      id: 'win-temp',
+      name: 'Windows Geçici Dosyaları',
+      description: 'C:\\Windows\\Temp altındaki sistem geçici dosyaları.',
+      paths: [path.join(winDir, 'Temp')],
+      requiresAdmin: true,
+      type: 'dir',
+    },
+    {
+      id: 'prefetch',
+      name: 'Windows Prefetch Önbelleği',
+      description: 'Eski uygulama önyükleme iz dosyaları.',
+      paths: [path.join(winDir, 'Prefetch')],
+      requiresAdmin: true,
+      type: 'dir',
+    },
+    {
+      id: 'd3d-cache',
+      name: 'DirectX Gölgelendirici Önbelleği',
+      description: 'Eski ekran kartı sürücülerinden kalan shader önbelleği.',
+      paths: [path.join(localApp, 'D3DSCache')],
+      requiresAdmin: false,
+      type: 'dir',
+    },
+    {
+      id: 'win-update-cache',
+      name: 'Windows Update İndirme Önbelleği',
+      description: 'Kurulumu tamamlanmış eski güncelleme paketleri (SoftwareDistribution\\Download).',
+      paths: [path.join(winDir, 'SoftwareDistribution', 'Download')],
+      requiresAdmin: true,
+      type: 'winupdate',
+    },
+    {
+      id: 'browser-cache',
+      name: 'Tarayıcı Önbellekleri (Chrome / Edge / Brave)',
+      description: 'Açık tarayıcıları kapatarak daha fazla önbellek temizleyebilirsiniz.',
+      paths: browserCacheDirs,
+      requiresAdmin: false,
+      type: 'dir',
+    },
+    {
+      id: 'recycle-bin',
+      name: 'Geri Dönüşüm Kutusu',
+      description: 'Tüm sürücülerdeki silinmiş öğeler.',
+      paths: [],
+      requiresAdmin: false,
+      type: 'recycle',
+    },
+  ];
+}
+
+function emptyDirectoryContents(dirPath) {
+  let deleted = 0;
+  let skipped = 0;
+  if (!dirPath || !fs.existsSync(dirPath)) return { deleted, skipped };
+  let items;
+  try {
+    items = fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch {
+    return { deleted, skipped: 1 };
+  }
+  for (const d of items) {
+    const full = path.join(dirPath, d.name);
+    try {
+      fs.rmSync(full, { recursive: true, force: true });
+      deleted += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+  return { deleted, skipped };
+}
+
+// IPC: Scan safe cleanup targets for real disk sizes
+ipcMain.handle('kp:scan-cleanup-targets', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Gerçek disk temizleyici yalnızca Windows üzerinde çalışır.', targets: [] };
+  }
+  const defs = getCleanupTargetDefinitions();
+  const psExe = resolvePowerShellExe();
+  const results = [];
+
+  for (const def of defs) {
+    if (def.type === 'recycle') {
+      let bytes = 0;
+      let files = 0;
+      const ps = `try { $r = (New-Object -ComObject Shell.Application).NameSpace(10).Items(); $b = 0; $c = 0; foreach ($i in $r) { $b += [int64]$i.Size; $c += 1 }; @{ bytes=$b; files=$c } | ConvertTo-Json -Compress } catch { '{"bytes":0,"files":0}' }`;
+      const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 10000);
+      if (res.ok && res.stdout) {
+        try {
+          const parsed = JSON.parse(res.stdout);
+          bytes = Number(parsed.bytes) || 0;
+          files = Number(parsed.files) || 0;
+        } catch {
+          // ignore
+        }
+      }
+      results.push({
+        id: def.id,
+        name: def.name,
+        description: def.description,
+        requiresAdmin: def.requiresAdmin,
+        sizeBytes: bytes,
+        fileCount: files,
+      });
+    } else {
+      let bytes = 0;
+      let files = 0;
+      for (const p of def.paths) {
+        const st = measureFolderStats(p);
+        bytes += st.bytes;
+        files += st.files;
+      }
+      results.push({
+        id: def.id,
+        name: def.name,
+        description: def.description,
+        requiresAdmin: def.requiresAdmin,
+        sizeBytes: bytes,
+        fileCount: files,
+      });
+    }
+  }
+
+  return { ok: true, targets: results };
+});
+
+// IPC: Clean selected safe targets and return real freed bytes
+ipcMain.handle('kp:clean-targets', async (_event, targetIds) => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Gerçek disk temizleyici yalnızca Windows üzerinde çalışır.', freedBytes: 0, results: [] };
+  }
+  if (!Array.isArray(targetIds) || targetIds.length === 0) {
+    return { ok: false, error: 'Temizlenecek hedef seçilmedi.', freedBytes: 0, results: [] };
+  }
+  const defs = getCleanupTargetDefinitions().filter((d) => targetIds.includes(d.id));
+  const psExe = resolvePowerShellExe();
+  let totalFreed = 0;
+  const results = [];
+
+  for (const def of defs) {
+    if (def.type === 'recycle') {
+      const beforeRes = await runCommandAsync(
+        psExe,
+        ['-NoProfile', '-Command', `try { $r = (New-Object -ComObject Shell.Application).NameSpace(10).Items(); $b = 0; foreach ($i in $r) { $b += [int64]$i.Size }; Write-Output $b } catch { Write-Output 0 }`],
+        10000
+      );
+      const before = parseInt(beforeRes.stdout, 10) || 0;
+      const cleanRes = await runCommandAsync(
+        psExe,
+        ['-NoProfile', '-Command', 'Clear-RecycleBin -Force -ErrorAction SilentlyContinue'],
+        30000
+      );
+      const freed = cleanRes.ok ? before : 0;
+      totalFreed += freed;
+      results.push({ id: def.id, ok: cleanRes.ok, freedBytes: freed });
+    } else if (def.type === 'winupdate') {
+      const before = def.paths.reduce((acc, p) => acc + measureFolderStats(p).bytes, 0);
+      await runCommandAsync(
+        psExe,
+        ['-NoProfile', '-Command', 'Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue'],
+        15000
+      );
+      for (const p of def.paths) emptyDirectoryContents(p);
+      await runCommandAsync(
+        psExe,
+        ['-NoProfile', '-Command', 'Start-Service -Name wuauserv -ErrorAction SilentlyContinue'],
+        15000
+      );
+      const after = def.paths.reduce((acc, p) => acc + measureFolderStats(p).bytes, 0);
+      const freed = Math.max(0, before - after);
+      totalFreed += freed;
+      results.push({ id: def.id, ok: true, freedBytes: freed });
+    } else {
+      const before = def.paths.reduce((acc, p) => acc + measureFolderStats(p).bytes, 0);
+      for (const p of def.paths) emptyDirectoryContents(p);
+      const after = def.paths.reduce((acc, p) => acc + measureFolderStats(p).bytes, 0);
+      const freed = Math.max(0, before - after);
+      totalFreed += freed;
+      results.push({ id: def.id, ok: true, freedBytes: freed });
+    }
+  }
+
+  return { ok: true, freedBytes: totalFreed, results };
+});
+
+// IPC: Gaming & Performance state (Power plan, Game Mode, HAGS, Game DVR, Mouse accel, services)
+ipcMain.handle('kp:get-performance-state', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Performans denetimi yalnızca Windows üzerinde çalışır.' };
+  }
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    $activePlan = '';
+    try { $activePlan = (powercfg /getactivescheme) -join ' ' } catch {}
+    $gameMode = $null;
+    try { $gameMode = (Get-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AutoGameModeEnabled' -ErrorAction SilentlyContinue).AutoGameModeEnabled } catch {}
+    $gameDvr = $null;
+    try { $gameDvr = (Get-ItemProperty -LiteralPath 'HKCU:\\System\\GameConfigStore' -Name 'GameDVR_Enabled' -ErrorAction SilentlyContinue).GameDVR_Enabled } catch {}
+    $hags = $null;
+    try { $hags = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name 'HwSchMode' -ErrorAction SilentlyContinue).HwSchMode } catch {}
+    $mouseSpeed = $null;
+    try { $mouseSpeed = (Get-ItemProperty -LiteralPath 'HKCU:\\Control Panel\\Mouse' -Name 'MouseSpeed' -ErrorAction SilentlyContinue).MouseSpeed } catch {}
+    $svcs = @('SysMain','DiagTrack','XblAuthManager','MapsBroker') | ForEach-Object {
+      $s = Get-Service -Name $_ -ErrorAction SilentlyContinue;
+      if ($s) {
+        [pscustomobject]@{
+          name = $s.Name;
+          displayName = $s.DisplayName;
+          status = [string]$s.Status;
+          startType = [string]$s.StartType;
+        }
+      }
+    };
+    @{
+      activePlan = $activePlan;
+      gameMode = if ($gameMode -eq 0) { $false } else { $true };
+      gameDvrOff = ($gameDvr -eq 0);
+      hagsEnabled = ($hags -eq 2);
+      mouseAccelOff = ($mouseSpeed -eq '0');
+      services = @($svcs);
+    } | ConvertTo-Json -Depth 4 -Compress
+  `;
+  const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 15000);
+  if (!res.ok || !res.stdout) {
+    return { ok: false, error: res.stderr || 'Performans durumu okunamadı.' };
+  }
+  try {
+    return { ok: true, state: JSON.parse(res.stdout) };
+  } catch {
+    return { ok: false, error: 'Performans verisi ayrıştırılamadı.' };
+  }
+});
+
+// IPC: Toggle safe background service (start/stop/manual/disabled)
+ipcMain.handle('kp:set-service-mode', async (_event, serviceName, action) => {
+  const ALLOWED = ['SysMain', 'DiagTrack', 'XblAuthManager', 'MapsBroker'];
+  if (process.platform !== 'win32') return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
+  if (!ALLOWED.includes(serviceName)) return { ok: false, error: 'İzin verilmeyen servis.' };
+  const psExe = resolvePowerShellExe();
+  let cmd = '';
+  if (action === 'disable') {
+    cmd = `Stop-Service -Name '${serviceName}' -Force -ErrorAction SilentlyContinue; Set-Service -Name '${serviceName}' -StartupType Disabled`;
+  } else if (action === 'enable') {
+    cmd = `Set-Service -Name '${serviceName}' -StartupType Automatic; Start-Service -Name '${serviceName}' -ErrorAction SilentlyContinue`;
+  } else if (action === 'manual') {
+    cmd = `Set-Service -Name '${serviceName}' -StartupType Manual`;
+  } else {
+    return { ok: false, error: 'Geçersiz işlem.' };
+  }
+  const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', cmd], 15000);
+  return { ok: res.ok, error: res.ok ? undefined : res.stderr || 'Yönetici izni gerekebilir.' };
+});
+
+// IPC: Real ping latency test against Cloudflare, Google & Quad9
+ipcMain.handle('kp:run-ping-test', async () => {
+  const targets = [
+    { host: '1.1.1.1', label: 'Cloudflare DNS' },
+    { host: '8.8.8.8', label: 'Google DNS' },
+    { host: '9.9.9.9', label: 'Quad9 DNS' },
+  ];
+  const psExe = resolvePowerShellExe();
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'ICMP ping testi masaüstü Windows uygulamasında çalışır.', results: [] };
+  }
+  const results = [];
+  for (const t of targets) {
+    const ps = `try { $p = Test-Connection -ComputerName '${t.host}' -Count 4 -ErrorAction Stop; $avg = [math]::Round(($p | Measure-Object -Property ResponseTime -Average).Average, 1); $min = ($p | Measure-Object -Property ResponseTime -Minimum).Minimum; $max = ($p | Measure-Object -Property ResponseTime -Maximum).Maximum; @{ ok=$true; avg=$avg; min=$min; max=$max; count=$p.Count } | ConvertTo-Json -Compress } catch { '{"ok":false}' }`;
+    const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 15000);
+    let parsed = { ok: false };
+    try {
+      parsed = JSON.parse(res.stdout || '{"ok":false}');
+    } catch {
+      parsed = { ok: false };
+    }
+    results.push({
+      host: t.host,
+      label: t.label,
+      ok: Boolean(parsed.ok),
+      avgMs: parsed.ok ? Number(parsed.avg) : null,
+      minMs: parsed.ok ? Number(parsed.min) : null,
+      maxMs: parsed.ok ? Number(parsed.max) : null,
+    });
+  }
+  return { ok: true, results };
+});
+
+// IPC: List installed Windows programs from Registry Uninstall keys
+ipcMain.handle('kp:list-installed-apps', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Yüklü program yöneticisi yalnızca Windows üzerinde çalışır.', apps: [] };
+  }
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    $paths = @(
+      'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
+      'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
+      'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'
+    );
+    $seen = @{};
+    $list = @();
+    foreach ($path in $paths) {
+      Get-ItemProperty -Path $path -ErrorAction SilentlyContinue | ForEach-Object {
+        $name = [string]$_.DisplayName;
+        if (-not [string]::IsNullOrWhiteSpace($name) -and -not $_.SystemComponent -and -not [string]::IsNullOrWhiteSpace([string]$_.UninstallString)) {
+          $key = $name.Trim().ToLower();
+          if (-not $seen.ContainsKey($key)) {
+            $seen[$key] = $true;
+            $sizeKb = 0;
+            if ($_.EstimatedSize) { $sizeKb = [int64]$_.EstimatedSize }
+            $list += [pscustomobject]@{
+              name = $name.Trim();
+              publisher = [string]$_.Publisher;
+              version = [string]$_.DisplayVersion;
+              sizeMb = [math]::Round($sizeKb / 1024, 1);
+              uninstallString = [string]$_.UninstallString;
+              installDate = [string]$_.InstallDate;
+            };
+          }
+        }
+      }
+    }
+    $list | Sort-Object name | ConvertTo-Json -Depth 2 -Compress
+  `;
+  const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 25000);
+  if (!res.ok) {
+    return { ok: false, error: res.stderr || 'Yüklü programlar okunamadı.', apps: [] };
+  }
+  try {
+    const parsed = res.stdout ? JSON.parse(res.stdout) : [];
+    const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+    return { ok: true, apps: arr };
+  } catch {
+    return { ok: true, apps: [] };
+  }
+});
+
+// IPC: Launch app uninstaller safely (cmd.exe handles quoted UninstallString syntax reliably)
+ipcMain.handle('kp:uninstall-app', async (_event, uninstallString) => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
+  }
+  if (typeof uninstallString !== 'string' || !uninstallString.trim()) {
+    return { ok: false, error: 'Geçersiz kaldırma komutu.' };
+  }
+  const cmdExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+  const trimmed = uninstallString.trim();
+  return new Promise((resolve) => {
+    execFile(
+      cmdExe,
+      ['/d', '/s', '/c', trimmed],
+      {
+        windowsHide: false,
+        timeout: 180000,
+        windowsVerbatimArguments: true,
+      },
+      (error, _stdout, stderr) => {
+        if (error) {
+          resolve({ ok: false, error: String(stderr || error.message || 'Kaldırma başlatılamadı.').trim() });
+        } else {
+          resolve({ ok: true });
+        }
+      }
+    );
+  });
+});
+
+// IPC: Export Windows drivers to a user-selected folder via pnputil
+ipcMain.handle('kp:export-drivers', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Sürücü yedekleme yalnızca Windows üzerinde çalışır.' };
+  }
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'Sürücülerin yedekleneceği klasörü seçin',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (picked.canceled || !picked.filePaths[0]) {
+    return { ok: false, canceled: true };
+  }
+  const dest = path.join(picked.filePaths[0], 'KurulumPro-Surucu-Yedek');
+  try {
+    fs.mkdirSync(dest, { recursive: true });
+  } catch (err) {
+    return { ok: false, error: `Klasör oluşturulamadı: ${err.message}` };
+  }
+  const res = await runCommandAsync('pnputil.exe', ['/export-driver', '*', dest], 300000);
+  if (!res.ok) {
+    return { ok: false, error: res.stderr || res.stdout || 'Sürücü yedekleme başarısız (Yönetici izni gerekir).' };
+  }
+  return { ok: true, folder: dest, output: res.stdout };
+});
+
+// IPC: Restore Windows drivers from a backup folder via pnputil
+ipcMain.handle('kp:restore-drivers', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Sürücü geri yükleme yalnızca Windows üzerinde çalışır.' };
+  }
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'Yedeklenen sürücü klasörünü seçin (.inf içeren)',
+    properties: ['openDirectory'],
+  });
+  if (picked.canceled || !picked.filePaths[0]) {
+    return { ok: false, canceled: true };
+  }
+  const srcPattern = path.join(picked.filePaths[0], '*.inf');
+  const res = await runCommandAsync('pnputil.exe', ['/add-driver', srcPattern, '/subdirs', '/install'], 300000);
+  return {
+    ok: res.ok,
+    folder: picked.filePaths[0],
+    output: res.stdout,
+    error: res.ok ? undefined : res.stderr || res.stdout || 'Geri yükleme başarısız (Yönetici izni gerekir).',
+  };
+});
+
+// IPC: List saved Wi-Fi profiles and passwords (netsh)
+ipcMain.handle('kp:get-wifi-profiles', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Wi-Fi yedekleme yalnızca Windows üzerinde çalışır.', profiles: [] };
+  }
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    $out = @();
+    $names = netsh wlan show profiles | Select-String ':\\s+(.+)$' | ForEach-Object { $_.Matches.Groups[1].Value.Trim() } | Where-Object { $_ -ne '' } | Select-Object -Unique;
+    foreach ($n in $names) {
+      $detail = netsh wlan show profile name="$n" key=clear;
+      $pwLine = $detail | Select-String 'Key Content\\s*:\\s*(.+)$|Anahtar İçeriği\\s*:\\s*(.+)$';
+      $pw = '';
+      if ($pwLine) {
+        $g1 = $pwLine.Matches[0].Groups[1].Value;
+        $g2 = $pwLine.Matches[0].Groups[2].Value;
+        $pw = if ($g1) { $g1.Trim() } else { $g2.Trim() };
+      }
+      $authLine = $detail | Select-String 'Authentication\\s*:\\s*(.+)$|Kimlik Doğrulaması\\s*:\\s*(.+)$';
+      $auth = '';
+      if ($authLine) {
+        $a1 = $authLine.Matches[0].Groups[1].Value;
+        $a2 = $authLine.Matches[0].Groups[2].Value;
+        $auth = if ($a1) { $a1.Trim() } else { $a2.Trim() };
+      }
+      $out += [pscustomobject]@{ ssid = $n; password = $pw; auth = $auth };
+    }
+    $out | ConvertTo-Json -Compress
+  `;
+  const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 20000);
+  if (!res.ok) {
+    return { ok: false, error: res.stderr || 'Wi-Fi profilleri okunamadı.', profiles: [] };
+  }
+  try {
+    const parsed = res.stdout ? JSON.parse(res.stdout) : [];
+    const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+    return { ok: true, profiles: arr };
+  } catch {
+    return { ok: true, profiles: [] };
+  }
+});
+
+// IPC: Generate and parse Windows battery health report
+ipcMain.handle('kp:get-battery-report', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Pil raporu yalnızca Windows üzerinde çalışır.' };
+  }
+  const reportPath = path.join(os.tmpdir(), 'kurulum-pro-battery-report.html');
+  const res = await runCommandAsync('powercfg.exe', ['/batteryreport', '/output', reportPath], 20000);
+  if (!res.ok || !fs.existsSync(reportPath)) {
+    return { ok: false, hasBattery: false, error: 'Bu cihazda pil algılanmadı veya rapor oluşturulamadı.' };
+  }
+  try {
+    const html = fs.readFileSync(reportPath, 'utf8');
+    const designMatch = html.match(/DESIGN CAPACITY[^0-9]*([0-9,.\s]+)\s*mWh/i);
+    const fullMatch = html.match(/FULL CHARGE CAPACITY[^0-9]*([0-9,.\s]+)\s*mWh/i);
+    const cycleMatch = html.match(/CYCLE COUNT[^0-9]*([0-9,.\s]+)/i);
+    const parseNum = (m) => (m ? parseInt(m[1].replace(/[^0-9]/g, ''), 10) || 0 : 0);
+    const designMwh = parseNum(designMatch);
+    const fullMwh = parseNum(fullMatch);
+    const cycleCount = parseNum(cycleMatch);
+    const healthPercent = designMwh > 0 && fullMwh > 0 ? Math.min(100, Math.round((fullMwh / designMwh) * 100)) : null;
+    return {
+      ok: true,
+      hasBattery: designMwh > 0 || fullMwh > 0,
+      designMwh,
+      fullMwh,
+      cycleCount: cycleCount || null,
+      healthPercent,
+      reportPath,
+    };
+  } catch {
+    return { ok: false, hasBattery: false, error: 'Pil raporu okunamadı.' };
+  }
+});
+
+ipcMain.handle('kp:open-path', async (_event, filePath) => {
+  if (typeof filePath !== 'string' || !filePath.trim()) return { ok: false };
+  const resolved = path.resolve(filePath);
+  const tmpDir = path.resolve(os.tmpdir());
+  if (!resolved.startsWith(tmpDir) && !resolved.toLowerCase().includes('kurulumpro')) {
+    return { ok: false, error: 'Güvenlik nedeniyle bu yol açılamadı.' };
+  }
+  const err = await shell.openPath(resolved);
+  return { ok: !err, error: err || undefined };
+});
+
+// IPC: Recent critical Windows System events / BSOD summary (last 14 days)
+ipcMain.handle('kp:get-recent-errors', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Olay günlüğü yalnızca Windows üzerinde çalışır.', events: [] };
+  }
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    try {
+      $ev = Get-WinEvent -FilterHashtable @{ LogName='System'; Level=1,2; StartTime=(Get-Date).AddDays(-14) } -MaxEvents 20 -ErrorAction SilentlyContinue |
+        Select-Object @{n='time';e={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm')}},
+                      @{n='level';e={if ($_.Level -eq 1) {'Kritik'} else {'Hata'}}},
+                      @{n='source';e={[string]$_.ProviderName}},
+                      @{n='eventId';e={[int]$_.Id}},
+                      @{n='message';e={([string]$_.Message -replace '\\s+', ' ').Substring(0, [math]::Min(180, ([string]$_.Message -replace '\\s+', ' ').Length))}};
+      @($ev) | ConvertTo-Json -Compress
+    } catch { '[]' }
+  `;
+  const res = await runCommandAsync(psExe, ['-NoProfile', '-Command', ps], 20000);
+  if (!res.ok) {
+    return { ok: false, error: res.stderr || 'Olay günlüğü okunamadı.', events: [] };
+  }
+  try {
+    const parsed = res.stdout ? JSON.parse(res.stdout) : [];
+    const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+    return { ok: true, events: arr };
+  } catch {
+    return { ok: true, events: [] };
+  }
 });

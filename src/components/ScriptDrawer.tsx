@@ -281,13 +281,13 @@ export function ScriptDrawer({
       aria-modal="true"
       aria-labelledby="script-drawer-title"
     >
-      <div className="w-full max-w-xl h-full bg-[#0e0e10] hairline-l flex flex-col animate-drawer-enter shadow-2xl">
+      <div className="w-full max-w-xl h-full bg-[#0f1218] hairline-l flex flex-col animate-drawer-enter shadow-2xl">
         <div className="flex items-center justify-between px-6 py-5 hairline-b shrink-0">
           <div>
-            <h2 id="script-drawer-title" className="text-lg font-semibold text-[#f5f5f7]">
+            <h2 id="script-drawer-title" className="text-lg font-semibold text-[#f4f6fa]">
               Kurulum Paketi
             </h2>
-            <p className="text-xs text-[#a1a1a6] mt-0.5 tabular-nums">
+            <p className="text-xs text-[#9ba4b5] mt-0.5 tabular-nums">
               {selectedItems.length} paket · {selectedTweaks.length} ayar
               {selectedDnsPreset ? ` · ${selectedDnsPreset.name} DNS` : ''}
             </p>
@@ -297,7 +297,7 @@ export function ScriptDrawer({
             disabled={isRunning}
             onClick={onClose}
             aria-label="Kapat"
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[#a1a1a6] hover:text-white hover:bg-[#252529] disabled:opacity-40 apple-press"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#9ba4b5] hover:text-white hover:bg-[#222834] disabled:opacity-40 apple-press"
           >
             <X className="w-4 h-4" />
           </button>
@@ -306,8 +306,8 @@ export function ScriptDrawer({
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
           {totalSelected === 0 ? (
             <div className="py-16 text-center space-y-2">
-              <p className="text-base font-medium text-[#f5f5f7]">Paketiniz henüz boş</p>
-              <p className="text-sm text-[#a1a1a6] max-w-xs mx-auto">
+              <p className="text-base font-medium text-[#f4f6fa]">Paketiniz henüz boş</p>
+              <p className="text-sm text-[#9ba4b5] max-w-xs mx-auto">
                 Uygulamalar, sürücüler veya temizlik sekmelerinden öğe seçerek kurulum paketinizi oluşturun.
               </p>
             </div>
@@ -315,11 +315,11 @@ export function ScriptDrawer({
             <>
               {/* Desktop vs Web Setup Info */}
               {nativeBridge ? (
-                <div className="p-4 rounded-2xl bg-[#141416] hairline space-y-2.5">
-                  <p className="text-sm font-semibold text-[#f5f5f7]">
+                <div className="p-4 rounded-2xl bg-[#13161d] hairline space-y-2.5">
+                  <p className="text-sm font-semibold text-[#f4f6fa]">
                     Doğrudan Windows Kurulumu
                   </p>
-                  <p className="text-xs text-[#a1a1a6] leading-relaxed">
+                  <p className="text-xs text-[#9ba4b5] leading-relaxed">
                     Kurulum Pro masaüstü uygulamasındasınız. Seçili uygulamalar Winget ile sessizce kurulur,
                     temizlik ve DNS ayarları doğrudan uygulanır.
                   </p>
@@ -330,8 +330,8 @@ export function ScriptDrawer({
                     aria-pressed={createRestorePoint}
                     className={`w-full mt-1 px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors apple-press disabled:opacity-50 ${
                       createRestorePoint
-                        ? 'bg-[#30d158]/10 border border-[#30d158]/30 text-[#5ee080]'
-                        : 'bg-[#0b0b0d] hairline text-[#a1a1a6]'
+                        ? 'bg-[#22c55e]/10 border border-[#22c55e]/30 text-[#4ade80]'
+                        : 'bg-[#0d0f14] hairline text-[#9ba4b5]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-1.5">
@@ -342,18 +342,18 @@ export function ScriptDrawer({
                   </button>
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-[#141416] hairline space-y-2.5">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[#f5f5f7]">
-                    <MonitorDown className="w-4 h-4 text-[#0a84ff] shrink-0" />
+                <div className="p-4 rounded-2xl bg-[#13161d] hairline space-y-2.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#f4f6fa]">
+                    <MonitorDown className="w-4 h-4 text-[#3b82f6] shrink-0" />
                     Windows Masaüstü Uygulaması (.exe)
                   </div>
-                  <p className="text-xs text-[#a1a1a6] leading-relaxed">
-                    Bu arayüzün birebir masaüstü sürümü <strong className="text-[#f5f5f7]">Kurulum-Pro-Setup-1.1.0.exe</strong>{' '}
-                    (Türkçe kurulum sihirbazı) ve <strong className="text-[#f5f5f7]">Kurulum-Pro-Portable-1.1.0.exe</strong>{' '}
+                  <p className="text-xs text-[#9ba4b5] leading-relaxed">
+                    Bu arayüzün birebir masaüstü sürümü <strong className="text-[#f4f6fa]">Kurulum-Pro-Setup-1.3.0.exe</strong>{' '}
+                    (Türkçe kurulum sihirbazı) ve <strong className="text-[#f4f6fa]">Kurulum-Pro-Portable-1.3.0.exe</strong>{' '}
                     (kurulumsuz) olarak derlenmeye hazır. GitHub Actions iş akışı veya Windows’ta tek komutla `.exe` üretip
                     tüm paketleri pencere içinden doğrudan kurabilirsiniz.
                   </p>
-                  <p className="text-[11px] text-[#76767d] leading-relaxed font-mono">
+                  <p className="text-[11px] text-[#6c7587] leading-relaxed font-mono">
                     npm run desktop:build:win  ·  DESKTOP-EXE-REHBERI.md
                   </p>
                 </div>
@@ -362,8 +362,8 @@ export function ScriptDrawer({
               {/* Live Native Execution Log */}
               {runSteps.length > 0 && (
                 <div className="space-y-2.5">
-                  <span className="text-xs font-medium text-[#a1a1a6]">Kurulum İlerlemesi</span>
-                  <div className="divide-y divide-white/[0.06] rounded-xl bg-[#0b0b0d] hairline overflow-hidden max-h-64 overflow-y-auto">
+                  <span className="text-xs font-medium text-[#9ba4b5]">Kurulum İlerlemesi</span>
+                  <div className="divide-y divide-white/[0.06] rounded-xl bg-[#0d0f14] hairline overflow-hidden max-h-64 overflow-y-auto">
                     {runSteps.map((step) => (
                       <div
                         key={step.id}
@@ -371,26 +371,26 @@ export function ScriptDrawer({
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           {step.status === 'running' && (
-                            <Loader2 className="w-3.5 h-3.5 text-[#0a84ff] animate-spin shrink-0" />
+                            <Loader2 className="w-3.5 h-3.5 text-[#3b82f6] animate-spin shrink-0" />
                           )}
                           {step.status === 'ok' && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#30d158] shrink-0" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
                           )}
                           {step.status === 'error' && (
-                            <AlertCircle className="w-3.5 h-3.5 text-[#ff453a] shrink-0" />
+                            <AlertCircle className="w-3.5 h-3.5 text-[#ef4444] shrink-0" />
                           )}
                           {step.status === 'pending' && (
                             <span className="w-3.5 h-3.5 rounded-full border border-white/20 shrink-0" />
                           )}
-                          <span className="text-[#f5f5f7] truncate">{step.label}</span>
+                          <span className="text-[#f4f6fa] truncate">{step.label}</span>
                         </div>
                         <span
                           className={`shrink-0 truncate max-w-[160px] ${
                             step.status === 'ok'
-                              ? 'text-[#30d158]'
+                              ? 'text-[#22c55e]'
                               : step.status === 'error'
-                                ? 'text-[#ff453a]'
-                                : 'text-[#76767d]'
+                                ? 'text-[#ef4444]'
+                                : 'text-[#6c7587]'
                           }`}
                         >
                           {step.detail ||
@@ -409,27 +409,27 @@ export function ScriptDrawer({
               {/* Selected Items List */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#a1a1a6]">Seçili Öğeler</span>
+                  <span className="text-xs font-medium text-[#9ba4b5]">Seçili Öğeler</span>
                   <button
                     type="button"
                     disabled={isRunning}
                     onClick={onClearAll}
-                    className="inline-flex items-center gap-1.5 text-xs text-[#ff453a] hover:text-[#ff6961] disabled:opacity-40 apple-press"
+                    className="inline-flex items-center gap-1.5 text-xs text-[#ef4444] hover:text-[#f87171] disabled:opacity-40 apple-press"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Tümünü Temizle
                   </button>
                 </div>
 
-                <div className="divide-y divide-white/[0.06] rounded-xl bg-[#141416] hairline overflow-hidden">
+                <div className="divide-y divide-white/[0.06] rounded-xl bg-[#13161d] hairline overflow-hidden">
                   {selectedItems.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-[#1c1c1e] transition-colors"
+                      className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-[#1a1f28] transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-[#f5f5f7] truncate">{item.name}</p>
-                        <p className="text-xs text-[#76767d] truncate">
+                        <p className="font-medium text-[#f4f6fa] truncate">{item.name}</p>
+                        <p className="text-xs text-[#6c7587] truncate">
                           {item.kind === 'driver' ? 'Sürücü' : 'Uygulama'} ·{' '}
                           {item.wingetId ? `Winget: ${item.wingetId}` : 'Resmi site bağlantısı'}
                         </p>
@@ -439,19 +439,19 @@ export function ScriptDrawer({
                         disabled={isRunning}
                         onClick={() => onRemoveItem(item.id)}
                         aria-label={`${item.name} çıkar`}
-                        className="p-1.5 rounded-lg text-[#76767d] hover:text-white hover:bg-[#252529] disabled:opacity-40 shrink-0 apple-press"
+                        className="p-1.5 rounded-lg text-[#6c7587] hover:text-white hover:bg-[#222834] disabled:opacity-40 shrink-0 apple-press"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ))}
                   {selectedDnsPreset && (
-                    <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-[#1c1c1e] transition-colors">
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-[#1a1f28] transition-colors">
                       <div className="min-w-0">
-                        <p className="font-medium text-[#f5f5f7] truncate">
+                        <p className="font-medium text-[#f4f6fa] truncate">
                           DNS: {selectedDnsPreset.name}
                         </p>
-                        <p className="text-xs text-[#76767d] truncate font-mono">
+                        <p className="text-xs text-[#6c7587] truncate font-mono">
                           {selectedDnsPreset.primary} · {selectedDnsPreset.secondary}
                         </p>
                       </div>
@@ -460,7 +460,7 @@ export function ScriptDrawer({
                         disabled={isRunning}
                         onClick={onRemoveDns}
                         aria-label="DNS ayarını çıkar"
-                        className="p-1.5 rounded-lg text-[#76767d] hover:text-white hover:bg-[#252529] disabled:opacity-40 shrink-0 apple-press"
+                        className="p-1.5 rounded-lg text-[#6c7587] hover:text-white hover:bg-[#222834] disabled:opacity-40 shrink-0 apple-press"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -469,11 +469,11 @@ export function ScriptDrawer({
                   {selectedTweaks.map((tweak) => (
                     <div
                       key={tweak.id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-[#1c1c1e] transition-colors"
+                      className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-[#1a1f28] transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-[#f5f5f7] truncate">{tweak.title}</p>
-                        <p className="text-xs text-[#76767d] truncate">
+                        <p className="font-medium text-[#f4f6fa] truncate">{tweak.title}</p>
+                        <p className="text-xs text-[#6c7587] truncate">
                           {tweak.group} · PowerShell ayarı
                         </p>
                       </div>
@@ -482,7 +482,7 @@ export function ScriptDrawer({
                         disabled={isRunning}
                         onClick={() => onRemoveTweak(tweak.id)}
                         aria-label={`${tweak.title} çıkar`}
-                        className="p-1.5 rounded-lg text-[#76767d] hover:text-white hover:bg-[#252529] disabled:opacity-40 shrink-0 apple-press"
+                        className="p-1.5 rounded-lg text-[#6c7587] hover:text-white hover:bg-[#222834] disabled:opacity-40 shrink-0 apple-press"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -492,9 +492,9 @@ export function ScriptDrawer({
               </div>
 
               {manualCount > 0 && (
-                <div className="flex items-center justify-between gap-4 py-3 px-4 rounded-xl bg-[#141416] hairline">
-                  <div className="text-xs text-[#a1a1a6]">
-                    <p className="text-[#f5f5f7] font-medium mb-0.5 tabular-nums">
+                <div className="flex items-center justify-between gap-4 py-3 px-4 rounded-xl bg-[#13161d] hairline">
+                  <div className="text-xs text-[#9ba4b5]">
+                    <p className="text-[#f4f6fa] font-medium mb-0.5 tabular-nums">
                       {manualCount} öğe resmi site bağlantısı içeriyor
                     </p>
                     <p>Kurulumda bu resmi indirme sayfaları tarayıcıda açılır.</p>
@@ -506,8 +506,8 @@ export function ScriptDrawer({
                       onClick={() => setOpenManualDrivers((v) => !v)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap apple-press disabled:opacity-50 ${
                         openManualDrivers
-                          ? 'bg-[#0a84ff]/20 text-[#5eb0ff]'
-                          : 'bg-[#252529] text-[#a1a1a6]'
+                          ? 'bg-[#3b82f6]/20 text-[#60a5fa]'
+                          : 'bg-[#222834] text-[#9ba4b5]'
                       }`}
                     >
                       {openManualDrivers ? 'Dahil' : 'Hariç'}
@@ -515,7 +515,7 @@ export function ScriptDrawer({
                     <button
                       type="button"
                       onClick={handleOpenManualTabs}
-                      className="h-8 px-2.5 rounded-lg text-xs font-medium text-[#f5f5f7] bg-[#252529] hover:bg-[#323237] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+                      className="h-8 px-2.5 rounded-lg text-xs font-medium text-[#f4f6fa] bg-[#222834] hover:bg-[#2c3444] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
                       title="Resmi siteleri şimdi aç"
                     >
                       Hepsini Aç
@@ -528,12 +528,12 @@ export function ScriptDrawer({
               {/* Script Preview */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#a1a1a6]">
+                  <span className="text-xs font-medium text-[#9ba4b5]">
                     PowerShell Betik Önizlemesi (.ps1)
                   </span>
                 </div>
 
-                <pre className="p-4 rounded-xl bg-[#050506] hairline text-[12px] leading-relaxed font-mono text-[#d1d1d6] overflow-x-auto max-h-56">
+                <pre className="p-4 rounded-xl bg-[#0a0c10] hairline text-[12px] leading-relaxed font-mono text-[#d1d1d6] overflow-x-auto max-h-56">
                   {scriptText}
                 </pre>
               </div>
@@ -542,13 +542,13 @@ export function ScriptDrawer({
         </div>
 
         {/* Action Footer */}
-        <div className="px-6 py-4 hairline-t bg-[#0b0b0d] space-y-2.5 shrink-0">
+        <div className="px-6 py-4 hairline-t bg-[#0d0f14] space-y-2.5 shrink-0">
           {nativeBridge ? (
             <button
               type="button"
               disabled={totalSelected === 0 || isRunning}
               onClick={handleRunNativeQueue}
-              className="w-full h-11 px-4 rounded-xl text-sm font-semibold bg-[#0a84ff] hover:bg-[#3399ff] text-white disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press"
+              className="w-full h-11 px-4 rounded-xl text-sm font-semibold bg-[#3b82f6] hover:bg-[#60a5fa] text-white disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press"
             >
               {isRunning ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -562,7 +562,7 @@ export function ScriptDrawer({
               type="button"
               disabled={totalSelected === 0}
               onClick={handleDownloadPowerShell}
-              className="w-full h-11 px-4 rounded-xl text-sm font-semibold bg-[#0a84ff] hover:bg-[#3399ff] text-white disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press"
+              className="w-full h-11 px-4 rounded-xl text-sm font-semibold bg-[#3b82f6] hover:bg-[#60a5fa] text-white disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-2 whitespace-nowrap apple-press"
             >
               <Download className="w-4 h-4" />
               PowerShell Betiği İndir (.ps1)
@@ -573,10 +573,10 @@ export function ScriptDrawer({
               type="button"
               disabled={totalSelected === 0}
               onClick={handleCopy}
-              className="h-9 px-3 rounded-xl text-xs font-medium bg-[#1c1c1e] hover:bg-[#252529] text-[#f5f5f7] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
+              className="h-9 px-3 rounded-xl text-xs font-medium bg-[#1a1f28] hover:bg-[#222834] text-[#f4f6fa] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
             >
               {copied ? (
-                <Check className="w-3.5 h-3.5 text-[#30d158]" />
+                <Check className="w-3.5 h-3.5 text-[#22c55e]" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
@@ -587,7 +587,7 @@ export function ScriptDrawer({
                 type="button"
                 disabled={totalSelected === 0}
                 onClick={handleDownloadPowerShell}
-                className="h-9 px-3 rounded-xl text-xs font-medium bg-[#1c1c1e] hover:bg-[#252529] text-[#f5f5f7] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
+                className="h-9 px-3 rounded-xl text-xs font-medium bg-[#1a1f28] hover:bg-[#222834] text-[#f4f6fa] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
               >
                 <Download className="w-3.5 h-3.5" />
                 .ps1 Dışa Aktar
@@ -596,7 +596,7 @@ export function ScriptDrawer({
               <button
                 type="button"
                 onClick={handleDownloadBackupJson}
-                className="h-9 px-3 rounded-xl text-xs font-medium bg-[#1c1c1e] hover:bg-[#252529] text-[#f5f5f7] inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
+                className="h-9 px-3 rounded-xl text-xs font-medium bg-[#1a1f28] hover:bg-[#222834] text-[#f4f6fa] inline-flex items-center justify-center gap-1.5 whitespace-nowrap apple-press"
               >
                 <FileJson className="w-3.5 h-3.5" />
                 Liste Yedeği (.json)
@@ -604,7 +604,7 @@ export function ScriptDrawer({
             )}
           </div>
           {!nativeBridge && (
-            <p className="text-[11px] text-[#76767d] text-center">
+            <p className="text-[11px] text-[#6c7587] text-center">
               Bu web önizlemesi Linux ortamında çalıştığı için .exe derlemesi GitHub Actions veya Windows üzerinden yapılır.
             </p>
           )}

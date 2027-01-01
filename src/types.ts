@@ -3,6 +3,8 @@ export type NavSection =
   | 'apps'
   | 'drivers'
   | 'system'
+  | 'performance'
+  | 'maintenance'
   | 'diagnostics'
   | 'cleaner'
   | 'updates'

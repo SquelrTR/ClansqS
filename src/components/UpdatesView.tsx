@@ -68,7 +68,7 @@ export function UpdatesView({
   const [batchRunning, setBatchRunning] = useState(false);
 
   // Self-update (Kurulum Pro) state
-  const [appVersion, setAppVersion] = useState('1.1.0');
+  const [appVersion, setAppVersion] = useState('1.3.0');
   const [repoSlug, setRepoSlug] = useState(() => {
     try {
       return localStorage.getItem(UPDATE_REPO_STORAGE_KEY) || '';
@@ -343,23 +343,23 @@ export function UpdatesView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-[#f5f5f7]">
+          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-[#f4f6fa]">
             Güncellemeler
           </h1>
-          <p className="text-sm text-[#a1a1a6] max-w-2xl">
+          <p className="text-sm text-[#9ba4b5] max-w-2xl">
             Bilgisayarınızdaki kurulu yazılımları Winget ile güncel tutun ve Kurulum Pro’nun yeni sürümlerini
             GitHub Releases üzerinden otomatik indirin.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#141416] hairline self-start">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#13161d] hairline self-start">
           <button
             type="button"
             onClick={() => setSubTab('apps')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap apple-press ${
               subTab === 'apps'
-                ? 'bg-[#252529] text-[#f5f5f7]'
-                : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
+                ? 'bg-[#222834] text-[#f4f6fa]'
+                : 'text-[#9ba4b5] hover:text-[#f4f6fa]'
             }`}
           >
             PC Uygulamaları
@@ -369,8 +369,8 @@ export function UpdatesView({
             onClick={() => setSubTab('self')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap apple-press ${
               subTab === 'self'
-                ? 'bg-[#252529] text-[#f5f5f7]'
-                : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
+                ? 'bg-[#222834] text-[#f4f6fa]'
+                : 'text-[#9ba4b5] hover:text-[#f4f6fa]'
             }`}
           >
             Kurulum Pro v{appVersion}
@@ -384,12 +384,12 @@ export function UpdatesView({
         <div className="space-y-5 animate-view-enter">
           {nativeBridge ? (
             <>
-              <div className="p-6 rounded-2xl bg-[#141416] hairline flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="p-6 rounded-2xl bg-[#13161d] hairline flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <h2 className="text-base font-semibold text-[#f5f5f7]">
+                  <h2 className="text-base font-semibold text-[#f4f6fa]">
                     Yüklü Uygulama Tarayıcısı (Winget)
                   </h2>
-                  <p className="text-sm text-[#a1a1a6]">
+                  <p className="text-sm text-[#9ba4b5]">
                     Bilgisayarınızda kurulu olan programların güncel sürüm kontrolünü tek tıkla yapın.
                   </p>
                 </div>
@@ -398,7 +398,7 @@ export function UpdatesView({
                     type="button"
                     disabled={scanningApps || batchRunning}
                     onClick={handleScanUpgrades}
-                    className="h-10 px-4 rounded-xl bg-[#0a84ff] hover:bg-[#3399ff] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+                    className="h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
                   >
                     {scanningApps ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -411,7 +411,7 @@ export function UpdatesView({
                     type="button"
                     disabled={batchRunning || scanningApps}
                     onClick={handleUpgradeAll}
-                    className="h-10 px-4 rounded-xl bg-[#252529] hover:bg-[#323237] disabled:opacity-50 text-[#f5f5f7] text-xs font-medium whitespace-nowrap apple-press"
+                    className="h-10 px-4 rounded-xl bg-[#222834] hover:bg-[#2c3444] disabled:opacity-50 text-[#f4f6fa] text-xs font-medium whitespace-nowrap apple-press"
                   >
                     Tümünü Güncelle
                   </button>
@@ -419,26 +419,26 @@ export function UpdatesView({
               </div>
 
               {scanError && (
-                <div className="p-4 rounded-2xl bg-[#251516] border border-[#ff453a]/30 text-sm text-[#ff847d] flex items-start gap-2.5">
+                <div className="p-4 rounded-2xl bg-[#251516] border border-[#ef4444]/30 text-sm text-[#ff847d] flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{scanError}</span>
                 </div>
               )}
 
               {hasScanned && !scanError && upgrades.length === 0 && (
-                <div className="py-14 px-6 rounded-2xl bg-[#141416] hairline text-center space-y-2">
-                  <CheckCircle2 className="w-8 h-8 text-[#30d158] mx-auto" />
-                  <p className="text-base font-medium text-[#f5f5f7]">Tüm uygulamalar güncel</p>
-                  <p className="text-sm text-[#a1a1a6]">
+                <div className="py-14 px-6 rounded-2xl bg-[#13161d] hairline text-center space-y-2">
+                  <CheckCircle2 className="w-8 h-8 text-[#22c55e] mx-auto" />
+                  <p className="text-base font-medium text-[#f4f6fa]">Tüm uygulamalar güncel</p>
+                  <p className="text-sm text-[#9ba4b5]">
                     Winget tarafından takip edilen yazılımlarınızda bekleyen güncelleme bulunmadı.
                   </p>
                 </div>
               )}
 
               {upgrades.length > 0 && (
-                <section className="rounded-2xl bg-[#141416] hairline overflow-hidden">
+                <section className="rounded-2xl bg-[#13161d] hairline overflow-hidden">
                   <div className="px-5 py-3.5 hairline-b flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-[#f5f5f7] tabular-nums">
+                    <p className="text-sm font-semibold text-[#f4f6fa] tabular-nums">
                       {upgrades.length} güncelleme bulundu · {selectedIds.length} seçili
                     </p>
                     <div className="flex items-center gap-2">
@@ -450,7 +450,7 @@ export function UpdatesView({
                             selectedIds.length === upgrades.length ? [] : upgrades.map((u) => u.id)
                           )
                         }
-                        className="text-xs font-medium text-[#a1a1a6] hover:text-[#f5f5f7] whitespace-nowrap"
+                        className="text-xs font-medium text-[#9ba4b5] hover:text-[#f4f6fa] whitespace-nowrap"
                       >
                         {selectedIds.length === upgrades.length ? 'Seçimi Kaldır' : 'Tümünü Seç'}
                       </button>
@@ -458,7 +458,7 @@ export function UpdatesView({
                         type="button"
                         disabled={batchRunning || selectedIds.length === 0}
                         onClick={handleUpgradeSelected}
-                        className="h-8 px-3.5 rounded-lg bg-[#30d158]/20 hover:bg-[#30d158]/30 disabled:opacity-40 text-[#5ee080] text-xs font-semibold whitespace-nowrap apple-press"
+                        className="h-8 px-3.5 rounded-lg bg-[#22c55e]/20 hover:bg-[#22c55e]/30 disabled:opacity-40 text-[#4ade80] text-xs font-semibold whitespace-nowrap apple-press"
                       >
                         {batchRunning ? 'Güncelleniyor...' : `Seçilileri Güncelle (${selectedIds.length})`}
                       </button>
@@ -471,7 +471,7 @@ export function UpdatesView({
                       return (
                         <div
                           key={item.id}
-                          className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#1a1a1e] transition-colors"
+                          className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#1a1f28] transition-colors"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <button
@@ -482,21 +482,21 @@ export function UpdatesView({
                               aria-label={`${item.name} seç`}
                               className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                                 selected
-                                  ? 'bg-[#0a84ff] text-white'
-                                  : 'bg-[#252529] text-transparent hover:text-[#a1a1a6]'
+                                  ? 'bg-[#3b82f6] text-white'
+                                  : 'bg-[#222834] text-transparent hover:text-[#9ba4b5]'
                               }`}
                             >
                               <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                             </button>
                             <div className="min-w-0">
-                              <p className="text-sm font-medium text-[#f5f5f7] truncate">
+                              <p className="text-sm font-medium text-[#f4f6fa] truncate">
                                 {item.name}
                               </p>
-                              <p className="text-xs text-[#76767d] truncate font-mono">
+                              <p className="text-xs text-[#6c7587] truncate font-mono">
                                 {item.id} ·{' '}
-                                <span className="tabular-nums text-[#a1a1a6]">
+                                <span className="tabular-nums text-[#9ba4b5]">
                                   {item.currentVersion} →{' '}
-                                  <span className="text-[#5ee080]">{item.availableVersion}</span>
+                                  <span className="text-[#4ade80]">{item.availableVersion}</span>
                                 </span>
                               </p>
                             </div>
@@ -504,13 +504,13 @@ export function UpdatesView({
 
                           <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                             {st.status === 'ok' && (
-                              <span className="text-xs font-medium text-[#30d158] inline-flex items-center gap-1">
+                              <span className="text-xs font-medium text-[#22c55e] inline-flex items-center gap-1">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 Güncellendi
                               </span>
                             )}
                             {st.status === 'error' && (
-                              <span className="text-xs font-medium text-[#ff453a] max-w-[160px] truncate" title={st.detail}>
+                              <span className="text-xs font-medium text-[#ef4444] max-w-[160px] truncate" title={st.detail}>
                                 {st.detail || 'Hata'}
                               </span>
                             )}
@@ -519,7 +519,7 @@ export function UpdatesView({
                                 type="button"
                                 disabled={batchRunning || st.status === 'updating'}
                                 onClick={() => handleUpgradeSingle(item)}
-                                className="h-8 px-3 rounded-lg bg-[#252529] hover:bg-[#323237] disabled:opacity-50 text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
+                                className="h-8 px-3 rounded-lg bg-[#222834] hover:bg-[#2c3444] disabled:opacity-50 text-xs font-medium text-[#f4f6fa] inline-flex items-center gap-1.5 whitespace-nowrap apple-press"
                               >
                                 {st.status === 'updating' && (
                                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -536,12 +536,12 @@ export function UpdatesView({
               )}
             </>
           ) : (
-            <section className="rounded-2xl bg-[#141416] hairline overflow-hidden">
+            <section className="rounded-2xl bg-[#13161d] hairline overflow-hidden">
               <div className="px-6 py-4 hairline-b space-y-1">
-                <h2 className="text-base font-semibold text-[#f5f5f7]">
+                <h2 className="text-base font-semibold text-[#f4f6fa]">
                   Uygulama ve Windows Güncelleme Komutları
                 </h2>
-                <p className="text-xs text-[#a1a1a6]">
+                <p className="text-xs text-[#9ba4b5]">
                   Kurulum Pro masaüstü (.exe) sürümünde güncellemeler doğrudan pencere içinden taranır ve kurulur.
                   Web önizlemesinde aşağıdaki komutları PowerShell’e kopyalayabilirsiniz.
                 </p>
@@ -550,17 +550,17 @@ export function UpdatesView({
                 {WEB_UPDATE_COMMANDS.map((tool) => (
                   <div
                     key={tool.id}
-                    className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[#1a1a1e] transition-colors"
+                    className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[#1a1f28] transition-colors"
                   >
                     <div className="space-y-1 min-w-0">
-                      <h3 className="text-sm font-semibold text-[#f5f5f7]">{tool.title}</h3>
-                      <p className="text-xs text-[#a1a1a6]">{tool.description}</p>
-                      <p className="text-xs font-mono text-[#76767d] pt-1 break-all">{tool.command}</p>
+                      <h3 className="text-sm font-semibold text-[#f4f6fa]">{tool.title}</h3>
+                      <p className="text-xs text-[#9ba4b5]">{tool.description}</p>
+                      <p className="text-xs font-mono text-[#6c7587] pt-1 break-all">{tool.command}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopy(tool.command, tool.title)}
-                      className="h-9 px-3.5 rounded-xl bg-[#252529] hover:bg-[#323237] text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start md:self-center apple-press"
+                      className="h-9 px-3.5 rounded-xl bg-[#222834] hover:bg-[#2c3444] text-xs font-medium text-[#f4f6fa] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start md:self-center apple-press"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       Kopyala
@@ -578,15 +578,15 @@ export function UpdatesView({
         <div className="space-y-5 animate-view-enter">
           <form
             onSubmit={handleCheckSelfUpdate}
-            className="p-6 rounded-2xl bg-[#141416] hairline space-y-4"
+            className="p-6 rounded-2xl bg-[#13161d] hairline space-y-4"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <h2 className="text-base font-semibold text-[#f5f5f7]">
+                <h2 className="text-base font-semibold text-[#f4f6fa]">
                   Kurulum Pro Otomatik Güncelleme Kaynağı
                 </h2>
-                <p className="text-xs text-[#a1a1a6]">
-                  Mevcut sürüm: <strong className="font-mono text-[#f5f5f7]">v{appVersion}</strong> ·
+                <p className="text-xs text-[#9ba4b5]">
+                  Mevcut sürüm: <strong className="font-mono text-[#f4f6fa]">v{appVersion}</strong> ·
                   GitHub deponuzu tanımladığınızda yeni sürümler doğrudan buradan indirilir.
                 </p>
               </div>
@@ -596,8 +596,8 @@ export function UpdatesView({
                 aria-pressed={autoCheck}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap self-start sm:self-auto apple-press ${
                   autoCheck
-                    ? 'bg-[#30d158]/15 text-[#5ee080]'
-                    : 'bg-[#0b0b0d] hairline text-[#a1a1a6]'
+                    ? 'bg-[#22c55e]/15 text-[#4ade80]'
+                    : 'bg-[#0d0f14] hairline text-[#9ba4b5]'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -611,12 +611,12 @@ export function UpdatesView({
                 value={repoSlug}
                 onChange={(e) => setRepoSlug(e.target.value)}
                 placeholder="kullanici/depo (örnek: recepturcan/kurulum-pro)"
-                className="flex-1 h-10 px-3.5 rounded-xl bg-[#0b0b0d] hairline text-sm font-mono text-[#f5f5f7] placeholder:text-[#76767d] focus:border-[#0a84ff] focus:outline-none"
+                className="flex-1 h-10 px-3.5 rounded-xl bg-[#0d0f14] hairline text-sm font-mono text-[#f4f6fa] placeholder:text-[#6c7587] focus:border-[#3b82f6] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={checkingSelf || installingSelf}
-                className="h-10 px-5 rounded-xl bg-[#0a84ff] hover:bg-[#3399ff] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 apple-press"
+                className="h-10 px-5 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 apple-press"
               >
                 {checkingSelf ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -629,18 +629,18 @@ export function UpdatesView({
           </form>
 
           {updateInfo && !updateInfo.ok && (
-            <div className="p-4 rounded-2xl bg-[#251516] border border-[#ff453a]/30 text-sm text-[#ff847d] flex items-start gap-2.5">
+            <div className="p-4 rounded-2xl bg-[#251516] border border-[#ef4444]/30 text-sm text-[#ff847d] flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{updateInfo.error}</span>
             </div>
           )}
 
           {updateInfo?.ok && !updateInfo.hasUpdate && (
-            <div className="p-6 rounded-2xl bg-[#141416] hairline flex items-center gap-3.5">
-              <CheckCircle2 className="w-6 h-6 text-[#30d158] shrink-0" />
+            <div className="p-6 rounded-2xl bg-[#13161d] hairline flex items-center gap-3.5">
+              <CheckCircle2 className="w-6 h-6 text-[#22c55e] shrink-0" />
               <div>
-                <p className="text-sm font-semibold text-[#f5f5f7]">Kurulum Pro güncel</p>
-                <p className="text-xs text-[#a1a1a6] tabular-nums">
+                <p className="text-sm font-semibold text-[#f4f6fa]">Kurulum Pro güncel</p>
+                <p className="text-xs text-[#9ba4b5] tabular-nums">
                   En son sürüm: v{updateInfo.latestVersion || updateInfo.currentVersion} (kurulu: v
                   {updateInfo.currentVersion})
                 </p>
@@ -649,17 +649,17 @@ export function UpdatesView({
           )}
 
           {updateInfo?.ok && updateInfo.hasUpdate && (
-            <section className="p-6 rounded-2xl bg-[#171c26] border border-[#0a84ff]/45 space-y-4">
+            <section className="p-6 rounded-2xl bg-[#151e30] border border-[#3b82f6]/45 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <p className="text-xs font-medium text-[#5eb0ff] tabular-nums">
+                  <p className="text-xs font-medium text-[#60a5fa] tabular-nums">
                     Yeni sürüm hazır · v{updateInfo.currentVersion} → v{updateInfo.latestVersion}
                   </p>
-                  <h3 className="text-lg font-semibold text-[#f5f5f7]">
+                  <h3 className="text-lg font-semibold text-[#f4f6fa]">
                     {updateInfo.releaseName || `Kurulum Pro v${updateInfo.latestVersion}`}
                   </h3>
                   {updateInfo.assetName && (
-                    <p className="text-xs font-mono text-[#a1a1a6]">
+                    <p className="text-xs font-mono text-[#9ba4b5]">
                       {updateInfo.assetName}
                       {updateInfo.assetSize ? ` · ${formatBytes(updateInfo.assetSize)}` : ''}
                     </p>
@@ -672,7 +672,7 @@ export function UpdatesView({
                       type="button"
                       disabled={installingSelf}
                       onClick={handleInstallSelfUpdate}
-                      className="h-10 px-4 rounded-xl bg-[#0a84ff] hover:bg-[#3399ff] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap apple-press"
+                      className="h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap apple-press"
                     >
                       {installingSelf ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -687,7 +687,7 @@ export function UpdatesView({
                         href={updateInfo.htmlUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="h-10 px-4 rounded-xl bg-[#0a84ff] hover:bg-[#3399ff] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap apple-press"
+                        className="h-10 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#60a5fa] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap apple-press"
                       >
                         Sürümü İndir
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -713,7 +713,7 @@ export function UpdatesView({
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#0a84ff] transition-[width] duration-200"
+                      className="h-full rounded-full bg-[#3b82f6] transition-[width] duration-200"
                       style={{ width: `${progress.percent}%` }}
                     />
                   </div>
@@ -729,22 +729,22 @@ export function UpdatesView({
           )}
 
           {/* How to publish a new release */}
-          <section className="p-6 rounded-2xl bg-[#0e0e10] hairline space-y-3">
-            <h3 className="text-sm font-semibold text-[#f5f5f7]">
+          <section className="p-6 rounded-2xl bg-[#0f1218] hairline space-y-3">
+            <h3 className="text-sm font-semibold text-[#f4f6fa]">
               Yeni Sürüm Nasıl Yayınlanır? (Ücretsiz GitHub Releases)
             </h3>
-            <ol className="text-xs text-[#a1a1a6] leading-relaxed space-y-1.5 list-decimal list-inside">
+            <ol className="text-xs text-[#9ba4b5] leading-relaxed space-y-1.5 list-decimal list-inside">
               <li>
                 <code className="font-mono text-[#d1d1d6]">package.json</code> içindeki{' '}
                 <code className="font-mono text-[#d1d1d6]">version</code> değerini artırın (ör.{' '}
-                <code className="font-mono text-[#d1d1d6]">1.2.0</code>).
+                <code className="font-mono text-[#d1d1d6]">1.3.0</code>).
               </li>
               <li>
                 Değişiklikleri GitHub’a gönderin ve etiket oluşturun:{' '}
-                <code className="font-mono text-[#d1d1d6]">git tag v1.2.0 &amp;&amp; git push --tags</code>
+                <code className="font-mono text-[#d1d1d6]">git tag v1.3.0 &amp;&amp; git push --tags</code>
               </li>
               <li>
-                GitHub Actions otomatik olarak <code className="font-mono text-[#d1d1d6]">Kurulum-Pro-Setup-1.2.0.exe</code>{' '}
+                GitHub Actions otomatik olarak <code className="font-mono text-[#d1d1d6]">Kurulum-Pro-Setup-1.3.0.exe</code>{' '}
                 dosyasını derleyip <strong>Releases</strong> sayfasına yükler; tüm kurulu uygulamalarda güncelleme uyarısı görünür.
               </li>
             </ol>
