@@ -105,7 +105,7 @@ try {
 
   Write-Host ""
   Write-Host "[4/4] Windows .exe setup dosyalari olusturuluyor..." -ForegroundColor Cyan
-  & $npxCmd electron-builder --config electron-builder.json --win --x64
+  & $npxCmd electron-builder --config electron-builder.json --win --x64 --publish never
   if ($LASTEXITCODE -ne 0) { throw ".exe paketleme basarisiz oldu (kod: $LASTEXITCODE)." }
 
   $pkgVer = (Get-Content -LiteralPath "package.json" -Raw | ConvertFrom-Json).version
