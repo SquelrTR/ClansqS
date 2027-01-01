@@ -41,7 +41,13 @@ export function MaintenanceView({ onNotify }: MaintenanceViewProps) {
   const [appsLoading, setAppsLoading] = useState(false);
   const [appsQuery, setAppsQuery] = useState('');
   const [appsSort, setAppsSort] = useState<'name' | 'size'>('size');
+  const [preferSilentUninstall, setPreferSilentUninstall] = useState(false);
   const [uninstallingName, setUninstallingName] = useState<string | null>(null);
+  const [uninstallFeedback, setUninstallFeedback] = useState<{
+    app: NativeInstalledApp;
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   // Backup state
   const [driverBusy, setDriverBusy] = useState<'export' | 'restore' | null>(null);
@@ -134,13 +140,41 @@ export function MaintenanceView({ onNotify }: MaintenanceViewProps) {
   async function handleUninstall(appItem: NativeInstalledApp) {
     if (!nativeBridge || uninstallingName) return;
     setUninstallingName(appItem.name);
+    setUninstallFeedback(null);
     try {
-      const res = await nativeBridge.uninstallApp(appItem.uninstallString);
+      const res = await nativeBridge.uninstallApp(appItem.uninstallString, preferSilentUninstall);
       if (res.ok) {
-        onNotify(`${appItem.name} kaldırma işlemi tamamlandı.`);
+        const msg = res.rebootRequired
+          ? `${appItem.name} kaldırıldı (değişikliklerin tamamlanması için yeniden başlatma gerekebilir).`
+          : `${appItem.name} kaldırma işlemi tamamlandı.`;
+        setUninstallFeedback({ app: appItem, ok: true, message: msg });
+        onNotify(`${appItem.name} kaldırıldı.`);
         await loadInstalledApps();
       } else {
-        onNotify(res.error || `${appItem.name} kaldırılamadı.`);
+        const msg = res.error || `${appItem.name} kaldırılamadı.`;
+        setUninstallFeedback({ app: appItem, ok: false, message: msg });
+        onNotify(msg.slice(0, 90));
+      }
+    } finally {
+      setUninstallingName(null);
+    }
+  }
+
+  async function handleUninstallWinget(appItem: NativeInstalledApp) {
+    if (!nativeBridge || uninstallingName) return;
+    setUninstallingName(appItem.name);
+    setUninstallFeedback(null);
+    try {
+      const res = await nativeBridge.uninstallWinget(appItem.name);
+      if (res.ok) {
+        const msg = `${appItem.name} WinGet üzerinden başarıyla kaldırıldı.`;
+        setUninstallFeedback({ app: appItem, ok: true, message: msg });
+        onNotify(msg);
+        await loadInstalledApps();
+      } else {
+        const msg = res.error || `${appItem.name} WinGet üzerinden kaldırılamadı.`;
+        setUninstallFeedback({ app: appItem, ok: false, message: msg });
+        onNotify(msg.slice(0, 90));
       }
     } finally {
       setUninstallingName(null);
@@ -252,7 +286,7 @@ export function MaintenanceView({ onNotify }: MaintenanceViewProps) {
   return (
     <div className="space-y-6 animate-view-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 hairline-b">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 hairline-b">
         <div className="space-y-1">
           <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
             Bakım ve Araçlar
@@ -262,7 +296,7 @@ export function MaintenanceView({ onNotify }: MaintenanceViewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-full kp-panel self-start">
+        <div className="flex items-center gap-1 p-1 rounded-full kp-panel self-start overflow-x-auto max-w-full">
           <button
             type="button"
             onClick={() => setTab('uninstaller')}
@@ -322,15 +356,27 @@ export function MaintenanceView({ onNotify }: MaintenanceViewProps) {
                     className="w-full h-10 pl-10 pr-4 rounded-full bg-[#141416] hairline text-sm text-[#f5f5f7] placeholder:text-[#636366] focus:border-[#0a84ff] focus:outline-none"
                   />
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    aria-pressed={preferSilentUninstall}
+                    onClick={() => setPreferSilentUninstall((v) => !v)}
+                    className={`h-10 px-3.5 rounded-full text-xs font-medium whitespace-nowrap apple-press ${
+                      preferSilentUninstall
+                        ? 'bg-[#0a84ff]/20 border border-[#0a84ff]/40 text-[#409cff]'
+                        : 'bg-[#141416] hairline text-[#98989d] hover:text-[#f5f5f7]'
+                    }`}
+                  >
+                    Sessiz Mod: {preferSilentUninstall ? 'Açık' : 'Kapalı'}
+                  </button>
                   <select
                     aria-label="Sıralama"
                     value={appsSort}
                     onChange={(e) => setAppsSort(e.target.value as 'name' | 'size')}
-                    className="h-10 px-4 rounded-full bg-[#141416] hairline text-xs font-medium text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none cursor-pointer"
+                    className="h-10 pl-4 rounded-full bg-[#141416] hairline kp-select text-xs font-medium text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none cursor-pointer"
                   >
-                    <option value="size">Boyuta Göre</option>
-                    <option value="name">İsme Göre (A-Z)</option>
+                    <option value="size" className="bg-[#141416]">Boyuta Göre</option>
+                    <option value="name" className="bg-[#141416]">İsme Göre (A-Z)</option>
                   </select>
                   <button
                     type="button"
@@ -344,10 +390,32 @@ export function MaintenanceView({ onNotify }: MaintenanceViewProps) {
                 </div>
               </div>
 
+              {uninstallFeedback && (
+                <div
+                  className={`p-4 px-5 rounded-[22px] border flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-modal-enter ${
+                    uninstallFeedback.ok
+                      ? 'bg-[#0e2215] border-[#30d158]/35 text-[#30d158]'
+                      : 'bg-[#2a1215] border-[#ff453a]/35 text-[#ff9b95]'
+                  }`}
+                >
+                  <p className="text-xs leading-relaxed">{uninstallFeedback.message}</p>
+                  {!uninstallFeedback.ok && (
+                    <button
+                      type="button"
+                      disabled={uninstallingName !== null}
+                      onClick={() => handleUninstallWinget(uninstallFeedback.app)}
+                      className="h-8 px-4 rounded-full bg-[#0a84ff] hover:bg-[#409cff] text-white text-xs font-semibold whitespace-nowrap shrink-0 self-start sm:self-auto apple-press disabled:opacity-50"
+                    >
+                      WinGet ile Kaldır
+                    </button>
+                  )}
+                </div>
+              )}
+
               <section className="kp-surface rounded-[22px] overflow-hidden">
-                <div className="px-6 py-3.5 hairline-b flex items-center justify-between text-xs text-[#636366]">
+                <div className="px-6 py-3.5 hairline-b flex flex-wrap items-center justify-between gap-2 text-xs text-[#636366]">
                   <span className="tabular-nums">{visibleApps.length} program listeleniyor</span>
-                  <span>Kayıtlı kaldırma sihirbazını başlatır</span>
+                  <span>Standart sihirbaz veya WinGet ile güvenli kaldırma</span>
                 </div>
 
                 {appsLoading && apps.length === 0 ? (
@@ -373,16 +441,26 @@ export function MaintenanceView({ onNotify }: MaintenanceViewProps) {
                             <p className="text-xs text-[#636366] truncate">
                               {item.publisher || 'Bilinmeyen yayıncı'}
                               {item.version ? ` · v${item.version}` : ''}
+                              {item.hasQuiet ? ' · Sessiz destekli' : ''}
                             </p>
                           </div>
-                          <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
-                            <span className="text-xs font-mono text-[#98989d] tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                            <span className="text-xs font-mono text-[#98989d] tabular-nums mr-1">
                               {item.sizeMb > 0
                                 ? item.sizeMb >= 1024
                                   ? `${(item.sizeMb / 1024).toFixed(2)} GB`
                                   : `${item.sizeMb.toFixed(0)} MB`
                                 : '—'}
                             </span>
+                            <button
+                              type="button"
+                              disabled={uninstallingName !== null}
+                              onClick={() => handleUninstallWinget(item)}
+                              title="WinGet ile zorla/sessiz kaldır"
+                              className="h-8 px-3 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-[#98989d] hover:text-[#f5f5f7] text-xs font-medium whitespace-nowrap apple-press disabled:opacity-50"
+                            >
+                              WinGet
+                            </button>
                             <button
                               type="button"
                               disabled={uninstallingName !== null}

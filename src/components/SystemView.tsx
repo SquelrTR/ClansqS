@@ -49,6 +49,36 @@ interface SystemViewProps {
   onNotify: (msg: string) => void;
 }
 
+function formatTurkishDateTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('tr-TR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function formatDaysSince(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  const days = Math.floor(ms / 86_400_000);
+  if (days === 0) return 'Bugün kuruldu';
+  if (days === 1) return 'Dün kuruldu (1 gün önce)';
+  if (days < 30) return `${days} gün önce`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} ay önce (${days} gün)`;
+  const years = Math.floor(days / 365);
+  const remMonths = Math.floor((days % 365) / 30);
+  return remMonths > 0
+    ? `${years} yıl ${remMonths} ay önce (${days} gün)`
+    : `${years} yıl önce (${days} gün)`;
+}
+
 function formatNativeExtraReport(native: NativeSystemSpecs): string {
   const diskLines = native.disks.length
     ? native.disks.map(
@@ -56,17 +86,32 @@ function formatNativeExtraReport(native: NativeSystemSpecs): string {
           `  - ${d.FriendlyName || 'Disk'} | ${d.SizeGB ?? '?'} GB | ${d.MediaType || '-'} | Sağlık: ${d.HealthStatus || '-'}`
       )
     : ['  - Algılanamadı'];
+  const installDateFormatted = formatTurkishDateTime(native.installDateIso);
+  const installAgo = formatDaysSince(native.installDateIso);
+  const lastBootFormatted = formatTurkishDateTime(native.lastBootIso);
+
   return [
     '',
-    '--- Windows Masaüstü Donanım Raporu ---',
+    '--- Windows Masaüstü Donanım ve Sistem Raporu ---',
     `Bilgisayar Adı: ${native.hostname}`,
-    `İşletim Sistemi: ${native.osVersion} (${native.osRelease} · ${native.arch})`,
-    `İşlemci: ${native.cpuModel} (${native.cpuThreads} iş parçacığı)`,
-    `Bellek (RAM): ${native.totalRamGb} GB Toplam · ${native.freeRamGb} GB Boş`,
-    `Ekran Kartı (Windows): ${native.gpuName || 'Algılanamadı'}`,
-    `Anakart: ${native.motherboard || 'Algılanamadı'}`,
-    `BIOS Sürümü: ${native.biosVersion || 'Algılanamadı'}`,
+    `Sistem Modeli: ${native.systemModel || 'Algılanamadı'}`,
+    `İşletim Sistemi: ${native.osVersion} (${native.windowsDisplayVersion || native.osRelease} · ${native.arch})`,
+    ...(native.windowsBuild ? [`Windows Derleme (Build): ${native.windowsBuild}`] : []),
+    ...(installDateFormatted
+      ? [`Son Format / Kurulum Tarihi: ${installDateFormatted}${installAgo ? ` (${installAgo})` : ''}`]
+      : []),
+    ...(lastBootFormatted ? [`Son Açılış Zamanı: ${lastBootFormatted}`] : []),
     `Çalışma Süresi: ${native.uptimeHours} saat`,
+    ...(native.licenseStatus ? [`Windows Lisans Durumu: ${native.licenseStatus}`] : []),
+    ...(native.powerPlan ? [`Aktif Güç Planı: ${native.powerPlan}`] : []),
+    `İşlemci: ${native.cpuModel} (${native.cpuThreads} iş parçacığı)`,
+    `Bellek (RAM): ${native.totalRamGb} GB Toplam · ${native.freeRamGb} GB Boş${native.ramSummary ? ` (${native.ramSummary})` : ''}`,
+    `Ekran Kartı (Windows): ${native.gpuName || 'Algılanamadı'}${native.gpuDriverVersion ? ` · Sürücü: ${native.gpuDriverVersion}` : ''}`,
+    `Anakart: ${native.motherboard || 'Algılanamadı'}`,
+    `BIOS Sürümü: ${native.biosVersion || 'Algılanamadı'}${native.biosDate ? ` (${native.biosDate})` : ''}`,
+    ...(native.biosMode
+      ? [`Önyükleme & Güvenlik: ${native.biosMode} · Secure Boot: ${native.secureBoot || '-'} · TPM 2.0: ${native.tpmStatus || '-'}`]
+      : []),
     'Fiziksel Diskler:',
     ...diskLines,
   ].join('\n');
@@ -183,13 +228,23 @@ export function SystemView({ onNotify }: SystemViewProps) {
     }
   }
 
+  const installDateFormatted = formatTurkishDateTime(nativeSpecs?.installDateIso);
+  const installAgeText = formatDaysSince(nativeSpecs?.installDateIso);
+  const lastBootFormatted = formatTurkishDateTime(nativeSpecs?.lastBootIso);
+
   const primaryCards = snapshot
     ? [
         {
           label: 'İşletim Sistemi',
           value: nativeSpecs ? nativeSpecs.osVersion : snapshot.osGuess,
           detail: nativeSpecs
-            ? `${nativeSpecs.osRelease} · ${nativeSpecs.arch}`
+            ? [
+                nativeSpecs.windowsDisplayVersion || nativeSpecs.osRelease,
+                nativeSpecs.windowsBuild ? `Build ${nativeSpecs.windowsBuild}` : null,
+                nativeSpecs.arch,
+              ]
+                .filter(Boolean)
+                .join(' · ')
             : `${snapshot.platform} · ${snapshot.architecture}`,
         },
         {
@@ -209,7 +264,9 @@ export function SystemView({ onNotify }: SystemViewProps) {
               ? `~${snapshot.memoryGb} GB`
               : 'Gizli',
           detail: nativeSpecs
-            ? `${nativeSpecs.freeRamGb} GB boş kullanılabilir`
+            ? nativeSpecs.ramSummary
+              ? `${nativeSpecs.ramSummary} · ${nativeSpecs.freeRamGb} GB boş`
+              : `${nativeSpecs.freeRamGb} GB boş kullanılabilir`
             : snapshot.memoryGb
               ? 'Gizlilik nedeniyle en fazla 8 GB raporlanır'
               : 'Bu tarayıcı RAM değerini paylaşmıyor',
@@ -222,23 +279,117 @@ export function SystemView({ onNotify }: SystemViewProps) {
       ]
     : [];
 
+  const identityCards = nativeSpecs
+    ? [
+        {
+          label: 'Son Format (Kurulum) Tarihi',
+          value: installDateFormatted || 'Algılanamadı',
+          detail: installAgeText || 'Windows kurulum kaydı okunamadı',
+        },
+        {
+          label: 'Windows Sürüm ve Lisans',
+          value: nativeSpecs.windowsDisplayVersion
+            ? `${nativeSpecs.windowsDisplayVersion}${nativeSpecs.windowsBuild ? ` (${nativeSpecs.windowsBuild})` : ''}`
+            : nativeSpecs.osRelease,
+          detail: nativeSpecs.licenseStatus
+            ? `Lisans: ${nativeSpecs.licenseStatus}`
+            : 'Lisans bilgisi standart',
+        },
+        {
+          label: 'Önyükleme ve Güvenlik',
+          value: nativeSpecs.biosMode
+            ? `${nativeSpecs.biosMode}${nativeSpecs.secureBoot ? ` · SB ${nativeSpecs.secureBoot}` : ''}`
+            : 'Standart',
+          detail: nativeSpecs.tpmStatus ? `TPM 2.0: ${nativeSpecs.tpmStatus}` : 'TPM bilgisi yok',
+        },
+        {
+          label: 'Son Açılış ve Güç Planı',
+          value: lastBootFormatted || `${nativeSpecs.uptimeHours} saat açık`,
+          detail: nativeSpecs.powerPlan
+            ? `${nativeSpecs.uptimeHours} saat açık · ${nativeSpecs.powerPlan}`
+            : `${nativeSpecs.uptimeHours} saat kesintisiz çalışma`,
+        },
+      ]
+    : [];
+
   const detailRows = snapshot
     ? [
         ...(nativeSpecs
           ? [
               { label: 'Bilgisayar Adı', value: nativeSpecs.hostname, mono: true },
+              ...(nativeSpecs.systemModel
+                ? [{ label: 'Sistem Üretici ve Model', value: nativeSpecs.systemModel, mono: false }]
+                : []),
+              ...(installDateFormatted
+                ? [
+                    {
+                      label: 'Son Format (Windows Kurulum) Tarihi',
+                      value: installAgeText ? `${installDateFormatted} · ${installAgeText}` : installDateFormatted,
+                      mono: true,
+                    },
+                  ]
+                : []),
+              ...(lastBootFormatted
+                ? [{ label: 'Son Sistem Açılış Zamanı', value: `${lastBootFormatted} (${nativeSpecs.uptimeHours} saat önce)`, mono: true }]
+                : [{ label: 'Çalışma Süresi', value: `${nativeSpecs.uptimeHours} saat`, mono: false }]),
+              ...(nativeSpecs.windowsDisplayVersion || nativeSpecs.windowsBuild
+                ? [
+                    {
+                      label: 'Windows Sürüm ve Derleme',
+                      value: [nativeSpecs.osVersion, nativeSpecs.windowsDisplayVersion, nativeSpecs.windowsBuild ? `Build ${nativeSpecs.windowsBuild}` : null]
+                        .filter(Boolean)
+                        .join(' · '),
+                      mono: true,
+                    },
+                  ]
+                : []),
+              ...(nativeSpecs.licenseStatus
+                ? [{ label: 'Windows Lisans Durumu', value: nativeSpecs.licenseStatus, mono: false }]
+                : []),
+              ...(nativeSpecs.powerPlan
+                ? [{ label: 'Aktif Güç Planı', value: nativeSpecs.powerPlan, mono: false }]
+                : []),
+              ...(nativeSpecs.ramSummary
+                ? [{ label: 'RAM Modülleri ve Hızı', value: nativeSpecs.ramSummary, mono: true }]
+                : []),
               ...(nativeSpecs.gpuName
                 ? [{ label: 'Ekran Kartı (Windows)', value: nativeSpecs.gpuName, mono: true }]
+                : []),
+              ...(nativeSpecs.gpuDriverVersion
+                ? [{ label: 'Ekran Kartı Sürücü Sürümü', value: nativeSpecs.gpuDriverVersion, mono: true }]
                 : []),
               ...(nativeSpecs.motherboard
                 ? [{ label: 'Anakart', value: nativeSpecs.motherboard, mono: true }]
                 : []),
               ...(nativeSpecs.biosVersion
-                ? [{ label: 'BIOS Sürümü', value: nativeSpecs.biosVersion, mono: true }]
+                ? [
+                    {
+                      label: 'BIOS Sürümü ve Tarihi',
+                      value: nativeSpecs.biosDate ? `${nativeSpecs.biosVersion} (${nativeSpecs.biosDate})` : nativeSpecs.biosVersion,
+                      mono: true,
+                    },
+                  ]
                 : []),
-              { label: 'Çalışma Süresi', value: `${nativeSpecs.uptimeHours} saat`, mono: false },
+              ...(nativeSpecs.biosMode
+                ? [
+                    {
+                      label: 'Önyükleme Modu & Secure Boot',
+                      value: `${nativeSpecs.biosMode}${nativeSpecs.secureBoot ? ` · Secure Boot: ${nativeSpecs.secureBoot}` : ''}`,
+                      mono: false,
+                    },
+                  ]
+                : []),
+              ...(nativeSpecs.tpmStatus
+                ? [{ label: 'TPM 2.0 Güvenlik Modülü', value: nativeSpecs.tpmStatus, mono: false }]
+                : []),
             ]
-          : []),
+          : [
+              {
+                label: 'Son Format Tarihi / BIOS / Secure Boot',
+                value: 'Masaüstü (.exe) sürümünde veya aşağıdaki PowerShell komutuyla okunur',
+                mono: false,
+              },
+            ]),
         { label: 'Ekran Kartı (WebGL)', value: snapshot.gpuRenderer, mono: true },
         { label: 'GPU Üretici', value: snapshot.gpuVendor, mono: false },
         { label: 'Çalışma Ortamı', value: nativeSpecs ? 'Kurulum Pro Masaüstü (.exe)' : snapshot.browserName, mono: false },
@@ -361,6 +512,26 @@ export function SystemView({ onNotify }: SystemViewProps) {
               </div>
             ))}
           </section>
+
+          {/* Unboxed Windows Format, License & Security Identity Ribbon (Desktop) */}
+          {identityCards.length > 0 && (
+            <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-y-6 xl:gap-y-0 xl:divide-x xl:divide-white/[0.08] pb-7 hairline-b">
+              {identityCards.map((card, idx) => (
+                <div
+                  key={card.label}
+                  className={`xl:px-6 first:xl:pl-0 last:xl:pr-0 space-y-1 animate-stagger-in stagger-${Math.min(idx + 4, 10)}`}
+                >
+                  <p className="text-xs text-[#98989d]">{card.label}</p>
+                  <p className="text-lg font-semibold text-[#f5f5f7] tabular-nums truncate" title={card.value}>
+                    {card.value}
+                  </p>
+                  <p className="text-xs text-[#636366] truncate" title={card.detail}>
+                    {card.detail}
+                  </p>
+                </div>
+              ))}
+            </section>
+          )}
 
           {/* Live System Health Monitor (Desktop) */}
           {nativeBridge && (

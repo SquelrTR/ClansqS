@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Wrench,
 } from 'lucide-react';
 import type {
   AppUpdateInfo,
@@ -21,6 +22,7 @@ import { formatBytes } from '../utils/system';
 
 export const UPDATE_REPO_STORAGE_KEY = 'kurulum-pro:update-repo:v1';
 export const AUTO_UPDATE_STORAGE_KEY = 'kurulum-pro:auto-check-updates:v1';
+export const AUTO_INSTALL_UPDATE_STORAGE_KEY = 'kurulum-pro:auto-install-updates:v1';
 export const DEFAULT_UPDATE_REPO = 'ClansqS/ClansqS';
 
 interface UpdatesViewProps {
@@ -68,6 +70,7 @@ export function UpdatesView({
   const [scanError, setScanError] = useState<string | null>(null);
   const [wingetMissing, setWingetMissing] = useState(false);
   const [installingWingetCli, setInstallingWingetCli] = useState(false);
+  const [repairingSource, setRepairingSource] = useState(false);
   const [upgrades, setUpgrades] = useState<WingetUpgradeItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [rowStatus, setRowStatus] = useState<Record<string, { status: RowStatus; detail?: string }>>({});
@@ -89,6 +92,13 @@ export function UpdatesView({
       return true;
     }
   });
+  const [autoInstall, setAutoInstall] = useState(() => {
+    try {
+      return localStorage.getItem(AUTO_INSTALL_UPDATE_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [checkingSelf, setCheckingSelf] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(initialAppUpdate);
   const [installingSelf, setInstallingSelf] = useState(false);
@@ -102,6 +112,11 @@ export function UpdatesView({
 
     const unsub = nativeBridge.onUpdateProgress((payload) => {
       setProgress(payload);
+      if (payload.stage === 'downloading' || payload.stage === 'verifying' || payload.stage === 'applying' || payload.stage === 'launching') {
+        setInstallingSelf(true);
+      } else if (payload.stage === 'error') {
+        setInstallingSelf(false);
+      }
     });
     return unsub;
   }, [nativeBridge]);
@@ -109,6 +124,14 @@ export function UpdatesView({
   useEffect(() => {
     if (initialAppUpdate) setUpdateInfo(initialAppUpdate);
   }, [initialAppUpdate]);
+
+  // Automatically scan PC Winget upgrades on opening the apps sub-tab
+  useEffect(() => {
+    if (subTab === 'apps' && nativeBridge && !hasScanned && !scanningApps) {
+      handleScanUpgrades();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subTab, nativeBridge]);
 
   async function handleCopy(text: string, label: string) {
     try {
@@ -167,6 +190,23 @@ export function UpdatesView({
       }
     } finally {
       setInstallingWingetCli(false);
+    }
+  }
+
+  async function handleRepairWingetSource() {
+    if (!nativeBridge || repairingSource) return;
+    setRepairingSource(true);
+    try {
+      const res = await nativeBridge.repairWingetSource();
+      if (res.ok) {
+        setScanError(null);
+        onNotify('Winget kaynağı yenilendi! Güncellemeler tekrar taranıyor...');
+        handleScanUpgrades();
+      } else {
+        onNotify(res.error || 'Winget kaynağı onarılamadı.');
+      }
+    } finally {
+      setRepairingSource(false);
     }
   }
 
@@ -261,6 +301,20 @@ export function UpdatesView({
     } catch {
       // Ignore
     }
+  }
+
+  function handleSaveAutoInstall(next: boolean) {
+    setAutoInstall(next);
+    try {
+      localStorage.setItem(AUTO_INSTALL_UPDATE_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore
+    }
+    onNotify(
+      next
+        ? 'Tam otomatik güncelleme açıldı (yeni sürümler kendiliğinden indirilir).'
+        : 'Tam otomatik güncelleme kapatıldı (yalnızca bildirim verilir).'
+    );
   }
 
   async function handleCheckSelfUpdate(e?: React.FormEvent) {
@@ -400,7 +454,7 @@ export function UpdatesView({
   return (
     <div className="space-y-6 animate-view-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 hairline-b">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 hairline-b">
         <div className="space-y-1">
           <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
             Güncelleme Merkezi
@@ -483,7 +537,7 @@ export function UpdatesView({
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{scanError}</span>
                   </div>
-                  {wingetMissing && (
+                  {wingetMissing ? (
                     <button
                       type="button"
                       disabled={installingWingetCli}
@@ -496,6 +550,20 @@ export function UpdatesView({
                         <Download className="w-3.5 h-3.5" />
                       )}
                       {installingWingetCli ? 'Winget Kuruluyor...' : 'Winget’i Otomatik Kur'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={repairingSource || scanningApps}
+                      onClick={handleRepairWingetSource}
+                      className="h-9 px-4 rounded-full bg-[#ff9f0a] hover:bg-[#ffb340] disabled:opacity-50 text-black text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto apple-press"
+                    >
+                      {repairingSource ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Wrench className="w-3.5 h-3.5" />
+                      )}
+                      {repairingSource ? 'Kaynak Onarılıyor...' : 'Winget Kaynağını Onar'}
                     </button>
                   )}
                 </div>
@@ -656,29 +724,44 @@ export function UpdatesView({
             onSubmit={handleCheckSelfUpdate}
             className="p-6 rounded-[22px] kp-panel space-y-4"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <h2 className="text-base font-semibold text-[#f5f5f7]">
                   Uygulama İçi Otomatik Güncelleme (OTA)
                 </h2>
                 <p className="text-xs text-[#98989d]">
                   Mevcut sürüm: <strong className="font-mono text-[#f5f5f7]">v{appVersion}</strong> ·
-                  Yeni sürümler tekrar kurulum sihirbazı açmadan doğrudan uygulamanın içine indirilir ve yenilenir.
+                  Yeni sürümler her açılışta ve saatlik aralıklarla otomatik denetlenip kurulur.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleSaveAutoCheck(!autoCheck)}
-                aria-pressed={autoCheck}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap self-start sm:self-auto apple-press ${
-                  autoCheck
-                    ? 'bg-[#30d158]/15 text-[#30d158]'
-                    : 'bg-[#1c1c1e] hairline text-[#98989d]'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Açılışta kontrol: {autoCheck ? 'Açık' : 'Kapalı'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+                <button
+                  type="button"
+                  onClick={() => handleSaveAutoCheck(!autoCheck)}
+                  aria-pressed={autoCheck}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press ${
+                    autoCheck
+                      ? 'bg-[#30d158]/15 text-[#30d158]'
+                      : 'bg-[#1c1c1e] hairline text-[#98989d]'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Açılışta kontrol: {autoCheck ? 'Açık' : 'Kapalı'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveAutoInstall(!autoInstall)}
+                  aria-pressed={autoInstall}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap apple-press ${
+                    autoInstall
+                      ? 'bg-[#0a84ff]/20 text-[#409cff] border border-[#0a84ff]/35'
+                      : 'bg-[#1c1c1e] hairline text-[#98989d]'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Otomatik İndir & Uygula: {autoInstall ? 'Açık' : 'Kapalı'}
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2.5">

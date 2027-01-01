@@ -291,7 +291,7 @@ export function CleanerView({
   return (
     <div className="space-y-6 animate-view-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 hairline-b">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 hairline-b">
         <div className="space-y-1">
           <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
             Temizlik ve Optimizasyon
@@ -760,11 +760,30 @@ export function CleanerView({
       {subTab === 'network' && (
         <div className="space-y-6 animate-view-enter">
           <section className="space-y-4">
-            <div>
-              <h2 className="text-lg font-semibold text-[#f5f5f7]">Hızlı DNS Seçici</h2>
-              <p className="text-sm text-[#98989d] mt-0.5">
-                Seçtiğiniz DNS profili otomatik olarak kurulum betiğinize eklenir. Tek tıkla komutunu da kopyalayabilirsiniz.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[#f5f5f7]">Hızlı DNS Seçici</h2>
+                <p className="text-sm text-[#98989d] mt-0.5">
+                  Seçtiğiniz DNS profili otomatik olarak kurulum betiğinize eklenir. Tek tıkla doğrudan da uygulayabilirsiniz.
+                </p>
+              </div>
+              {nativeBridge && (
+                <button
+                  type="button"
+                  disabled={runningKey !== null}
+                  onClick={() =>
+                    handleRunNativeCommand(
+                      'dns-reset',
+                      'Get-NetAdapter | Where-Object {$_.Status -eq "Up"} | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }',
+                      'Otomatik DNS (DHCP)'
+                    )
+                  }
+                  className="h-9 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] hairline text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto apple-press disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${runningKey === 'dns-reset' ? 'animate-spin' : ''}`} />
+                  Otomatik DNS’e (DHCP) Dön
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {DNS_PRESETS.map((dns) => {

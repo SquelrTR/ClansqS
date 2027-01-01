@@ -564,6 +564,7 @@ ipcMain.handle('kp:open-external', async (_event, url) => {
 // IPC: Real Windows / OS System Specifications
 ipcMain.handle('kp:get-system-specs', async () => {
   const cpus = os.cpus();
+  const uptimeSec = os.uptime();
   const base = {
     hostname: os.hostname(),
     platform: process.platform,
@@ -574,24 +575,141 @@ ipcMain.handle('kp:get-system-specs', async () => {
     cpuThreads: cpus.length,
     totalRamGb: Number((os.totalmem() / 1024 ** 3).toFixed(1)),
     freeRamGb: Number((os.freemem() / 1024 ** 3).toFixed(1)),
-    uptimeHours: Number((os.uptime() / 3600).toFixed(1)),
+    uptimeHours: Number((uptimeSec / 3600).toFixed(1)),
     gpuName: null,
+    gpuDriverVersion: null,
     motherboard: null,
+    systemModel: null,
     biosVersion: null,
+    biosDate: null,
+    biosMode: null,
+    secureBoot: null,
+    tpmStatus: null,
+    ramSummary: null,
+    windowsDisplayVersion: null,
+    windowsBuild: null,
+    installDateIso: null,
+    lastBootIso: new Date(Date.now() - uptimeSec * 1000).toISOString(),
+    licenseStatus: null,
+    powerPlan: null,
     disks: [],
   };
 
   if (process.platform === 'win32') {
     const psExe = resolvePowerShellExe();
     const psQuery = `
-      $gpu = (Get-CimInstance Win32_VideoController | Select-Object -First 1 -ExpandProperty Name);
-      $board = Get-CimInstance Win32_BaseBoard | Select-Object -First 1;
-      $bios = Get-CimInstance Win32_BIOS | Select-Object -First 1;
+      $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue | Select-Object -First 1;
+      $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue | Select-Object -First 1;
+      $gpu = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1;
+      $board = Get-CimInstance Win32_BaseBoard -ErrorAction SilentlyContinue | Select-Object -First 1;
+      $bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue | Select-Object -First 1;
+      $ramSticks = @(Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue);
       $disks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue | Select-Object FriendlyName, MediaType, HealthStatus, @{n='SizeGB';e={[math]::Round($_.Size/1GB,0)}});
+
+      $regCv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion' -ErrorAction SilentlyContinue;
+      $displayVer = if ($regCv -and $regCv.DisplayVersion) { [string]$regCv.DisplayVersion } elseif ($regCv -and $regCv.ReleaseId) { [string]$regCv.ReleaseId } else { $null };
+      $buildStr = if ($os -and $os.BuildNumber) {
+        if ($regCv -and $regCv.UBR) { "$($os.BuildNumber).$($regCv.UBR)" } else { "$($os.BuildNumber)" }
+      } else { $null };
+
+      $installIso = $null;
+      if ($os -and $os.InstallDate) {
+        try { $installIso = ([DateTime]$os.InstallDate).ToUniversalTime().ToString('o') } catch {}
+      } elseif ($regCv -and $regCv.InstallDate) {
+        try { $installIso = ([DateTimeOffset]::FromUnixTimeSeconds([int64]$regCv.InstallDate)).UtcDateTime.ToString('o') } catch {}
+      }
+
+      $lastBootIso = $null;
+      if ($os -and $os.LastBootUpTime) {
+        try { $lastBootIso = ([DateTime]$os.LastBootUpTime).ToUniversalTime().ToString('o') } catch {}
+      }
+
+      $biosDate = $null;
+      if ($bios -and $bios.ReleaseDate) {
+        try { $biosDate = ([DateTime]$bios.ReleaseDate).ToString('yyyy-MM-dd') } catch {}
+      }
+
+      $biosMode = $null;
+      $secureBoot = $null;
+      try {
+        $sb = Confirm-SecureBootUEFI -ErrorAction Stop;
+        $biosMode = 'UEFI';
+        $secureBoot = if ($sb) { 'Açık' } else { 'Kapalı' };
+      } catch {
+        if ($_.Exception.Message -match 'not supported|desteklenmiyor') {
+          $biosMode = 'Legacy (MBR)';
+          $secureBoot = 'Desteklenmiyor';
+        }
+      }
+
+      $tpmStatus = $null;
+      try {
+        $tpm = Get-Tpm -ErrorAction Stop;
+        if ($tpm.TpmPresent) {
+          $tpmStatus = if ($tpm.TpmReady) { 'Hazır (Etkin)' } else { 'Mevcut (Hazır Değil)' };
+        } else {
+          $tpmStatus = 'Bulunamadı';
+        }
+      } catch {}
+
+      $ramSummary = $null;
+      if ($ramSticks.Count -gt 0) {
+        $speed = ($ramSticks | Where-Object { $_.ConfiguredClockSpeed -gt 0 } | Select-Object -First 1 -ExpandProperty ConfiguredClockSpeed);
+        if (-not $speed) { $speed = ($ramSticks | Where-Object { $_.Speed -gt 0 } | Select-Object -First 1 -ExpandProperty Speed); }
+        $memTypeCode = ($ramSticks | Select-Object -First 1 -ExpandProperty SMBIOSMemoryType);
+        $memType = switch ($memTypeCode) {
+          24 { 'DDR3' }
+          26 { 'DDR4' }
+          30 { 'LPDDR4' }
+          34 { 'DDR5' }
+          35 { 'LPDDR5' }
+          default { $null }
+        };
+        $perStickGb = [math]::Round($ramSticks[0].Capacity / 1GB, 0);
+        $parts = @("$($ramSticks.Count) × $perStickGb GB");
+        if ($memType) { $parts += $memType }
+        if ($speed) { $parts += "$speed MHz" }
+        $ramSummary = ($parts -join ' · ');
+      }
+
+      $licenseStatus = $null;
+      try {
+        $lic = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" -ErrorAction Stop | Select-Object -First 1;
+        if ($lic) {
+          $licenseStatus = switch ([int]$lic.LicenseStatus) {
+            1 { 'Etkinleştirildi' }
+            2 { 'Deneme Süresi' }
+            5 { 'Bildirim Modu' }
+            default { 'Etkinleştirilmedi' }
+          };
+        }
+      } catch {}
+
+      $powerPlan = $null;
+      try {
+        $pp = Get-CimInstance -Namespace root\\cimv2\\power -ClassName Win32_PowerPlan -Filter 'IsActive = TRUE' -ErrorAction Stop | Select-Object -First 1;
+        if ($pp -and $pp.ElementName) { $powerPlan = [string]$pp.ElementName }
+      } catch {}
+
+      $sysModel = if ($cs) { ("$($cs.Manufacturer) $($cs.Model)").Trim() } else { $null };
+
       @{
-        gpuName = $gpu;
+        gpuName = if ($gpu) { $gpu.Name } else { $null };
+        gpuDriverVersion = if ($gpu -and $gpu.DriverVersion) { [string]$gpu.DriverVersion } else { $null };
         motherboard = if ($board) { ($board.Manufacturer + ' ' + $board.Product).Trim() } else { $null };
+        systemModel = $sysModel;
         biosVersion = if ($bios) { $bios.SMBIOSBIOSVersion } else { $null };
+        biosDate = $biosDate;
+        biosMode = $biosMode;
+        secureBoot = $secureBoot;
+        tpmStatus = $tpmStatus;
+        ramSummary = $ramSummary;
+        windowsDisplayVersion = $displayVer;
+        windowsBuild = $buildStr;
+        installDateIso = $installIso;
+        lastBootIso = $lastBootIso;
+        licenseStatus = $licenseStatus;
+        powerPlan = $powerPlan;
         disks = $disks;
       } | ConvertTo-Json -Depth 3 -Compress
     `;
@@ -600,8 +718,21 @@ ipcMain.handle('kp:get-system-specs', async () => {
       try {
         const parsed = JSON.parse(res.stdout);
         base.gpuName = parsed.gpuName || null;
+        base.gpuDriverVersion = parsed.gpuDriverVersion || null;
         base.motherboard = parsed.motherboard || null;
+        base.systemModel = parsed.systemModel || null;
         base.biosVersion = parsed.biosVersion || null;
+        base.biosDate = parsed.biosDate || null;
+        base.biosMode = parsed.biosMode || null;
+        base.secureBoot = parsed.secureBoot || null;
+        base.tpmStatus = parsed.tpmStatus || null;
+        base.ramSummary = parsed.ramSummary || null;
+        base.windowsDisplayVersion = parsed.windowsDisplayVersion || null;
+        base.windowsBuild = parsed.windowsBuild || null;
+        base.installDateIso = parsed.installDateIso || null;
+        if (parsed.lastBootIso) base.lastBootIso = parsed.lastBootIso;
+        base.licenseStatus = parsed.licenseStatus || null;
+        base.powerPlan = parsed.powerPlan || null;
         base.disks = Array.isArray(parsed.disks) ? parsed.disks : [];
       } catch {
         // Keep base specs if CIM output parsing fails
@@ -611,32 +742,185 @@ ipcMain.handle('kp:get-system-specs', async () => {
   return base;
 });
 
-// IPC: Direct Winget install inside the app
+function mapWingetError(res) {
+  const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
+  if (
+    res.code === -1978335189 ||
+    /already installed|zaten yüklü|no applicable upgrade|newer package version|mevcut bir paket zaten yüklü/i.test(
+      combined
+    )
+  ) {
+    return { ...res, ok: true, alreadyInstalled: true };
+  }
+  if (res.code === -1978335216 || /hash mismatch|karma uyuşmazlığı|installer hash/i.test(combined)) {
+    return {
+      ...res,
+      ok: false,
+      stderr: 'Üretici kurulum dosyası doğrulama karması (hash) güncel değil. Resmi Site üzerinden indirmeyi deneyin.',
+    };
+  }
+  if (res.code === -1978335212 || /no package found matching/i.test(combined)) {
+    return {
+      ...res,
+      ok: false,
+      stderr: 'Paket Winget deposunda bulunamadı veya kaynak dizini güncel değil ("Kaynağı Onar" ile yenileyebilirsiniz).',
+    };
+  }
+  return res;
+}
+
+async function runWingetWithElevation(args, timeoutMs = 300000) {
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    $ErrorActionPreference = 'Stop';
+    $argsList = @($env:KP_WG_ARGS | ConvertFrom-Json);
+    $w = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source;
+    if (-not $w) {
+      $candLocal = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps\\winget.exe';
+      if (Test-Path -LiteralPath $candLocal) { $w = $candLocal }
+    }
+    if (-not $w) { exit 9009 }
+    $p = Start-Process -FilePath $w -ArgumentList $argsList -Verb RunAs -Wait -PassThru;
+    exit $p.ExitCode
+  `;
+  return runCommandAsync(
+    psExe,
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+    timeoutMs,
+    { KP_WG_ARGS: JSON.stringify(args) }
+  );
+}
+
+// IPC: Direct Winget install inside the app (auto-repairs stale source & retries with UAC when needed)
 ipcMain.handle('kp:install-winget', async (_event, wingetId) => {
   if (typeof wingetId !== 'string' || !/^[A-Za-z0-9._+-]+$/.test(wingetId)) {
     return { ok: false, code: 1, stdout: '', stderr: 'Geçersiz Winget paket kimliği.' };
   }
-  const res = await runWingetCommand(
-    [
-      'install',
-      '--id',
-      wingetId,
-      '--exact',
-      '--silent',
-      '--accept-package-agreements',
-      '--accept-source-agreements',
-    ],
-    300000
-  );
-  const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
+  const baseArgs = [
+    'install',
+    '--id',
+    wingetId,
+    '--exact',
+    '--silent',
+    '--disable-interactivity',
+    '--accept-package-agreements',
+    '--accept-source-agreements',
+  ];
+
+  let res = await runWingetCommand(baseArgs, 300000);
+  if (res.wingetMissing) return res;
+
+  let mapped = mapWingetError(res);
+  if (mapped.ok) return mapped;
+
+  let combined = `${res.stdout || ''}\n${res.stderr || ''}`;
+  // Retry after refreshing winget sources if package/source cache failed
   if (
-    !res.ok &&
-    (/already installed|zaten yüklü|no applicable upgrade|newer package version|mevcut bir paket zaten yüklü/i.test(combined) ||
-      res.code === -1978335189)
+    res.code === -1978335212 ||
+    res.code === -1978335191 ||
+    /no package found|source|kaynak|0x8a150014|0x8a15000f|certificate|msstore/i.test(combined)
   ) {
-    return { ...res, ok: true, alreadyInstalled: true };
+    await runWingetCommand(['source', 'update', '--disable-interactivity'], 90000);
+    res = await runWingetCommand([...baseArgs, '--source', 'winget'], 300000);
+    if (!res.ok) {
+      res = await runWingetCommand(baseArgs, 300000);
+    }
+    mapped = mapWingetError(res);
+    if (mapped.ok) return mapped;
+    combined = `${res.stdout || ''}\n${res.stderr || ''}`;
   }
-  return res;
+
+  // Retry with Windows UAC elevation if installer requires Administrator permissions
+  if (
+    res.code === -1978335190 ||
+    res.code === 740 ||
+    /elevation|administrator|yönetici|access is denied|erişim engellendi|0x8a150108/i.test(combined)
+  ) {
+    const elev = await runWingetWithElevation(baseArgs, 300000);
+    const elevMapped = mapWingetError(elev);
+    if (elevMapped.ok) return elevMapped;
+    return {
+      ...elevMapped,
+      stderr: elevMapped.stderr || 'Kurulum yönetici izni reddedildiği veya yarıda kesildiği için tamamlanamadı.',
+    };
+  }
+
+  return mapped;
+});
+
+// IPC: Repair/reset stale Winget sources
+ipcMain.handle('kp:repair-winget-source', async () => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
+  }
+  const updateRes = await runWingetCommand(['source', 'update', '--disable-interactivity'], 90000);
+  if (updateRes.wingetMissing) {
+    return { ok: false, wingetMissing: true, error: updateRes.stderr };
+  }
+  if (updateRes.ok) return { ok: true };
+  await runWingetCommand(['source', 'reset', '--force'], 60000);
+  const retryRes = await runWingetCommand(['source', 'update', '--disable-interactivity'], 90000);
+  return {
+    ok: retryRes.ok,
+    wingetMissing: retryRes.wingetMissing,
+    error: retryRes.ok ? undefined : stripAnsiAndSpinners(retryRes.stderr || retryRes.stdout) || 'Kaynak güncellenemedi.',
+  };
+});
+
+// IPC: Search Winget live catalog for any Windows application
+ipcMain.handle('kp:search-winget', async (_event, query) => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'WinGet araması yalnızca Windows masaüstü uygulamasında çalışır.', items: [] };
+  }
+  const cleaned = String(query || '').replace(/[\r\n\0`$|;&<>]/g, ' ').trim();
+  if (cleaned.length < 2 || cleaned.length > 80) {
+    return { ok: false, error: 'Aramak için en az 2 karakter girin.', items: [] };
+  }
+  const res = await runWingetCommand(
+    ['search', '--query', cleaned, '--count', '18', '--source', 'winget', '--accept-source-agreements', '--disable-interactivity'],
+    60000
+  );
+  if (res.wingetMissing) {
+    return { ok: false, wingetMissing: true, error: res.stderr, items: [] };
+  }
+  const lines = stripAnsiAndSpinners(res.stdout || '').split(/\n/);
+  const sepIdx = lines.findIndex((l) => /^-{10,}$/.test(l.trim()));
+  if (sepIdx <= 0) {
+    return { ok: true, items: [] };
+  }
+  const header = lines[sepIdx - 1];
+  const cols = [];
+  const colRegex = /\S+(?:\s\S+)*/g;
+  let match;
+  while ((match = colRegex.exec(header)) !== null) {
+    cols.push({ label: match[0], start: match.index });
+  }
+  if (cols.length < 3) {
+    return { ok: true, items: [] };
+  }
+  const items = [];
+  for (let i = sepIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.trim() || cols[1].start >= line.length) continue;
+    const getSlice = (idx) => {
+      const start = cols[idx].start;
+      const end = idx + 1 < cols.length ? cols[idx + 1].start : line.length;
+      if (start >= line.length) return '';
+      return line.slice(start, Math.min(end, line.length)).trim();
+    };
+    const name = getSlice(0);
+    const id = getSlice(1);
+    const version = getSlice(2);
+    const source = cols.length >= 4 ? getSlice(cols.length - 1) : 'winget';
+    if (!id || id.includes('…') || !/^[A-Za-z0-9._+-]+$/.test(id)) continue;
+    items.push({
+      name: name || id,
+      id,
+      version: version || 'Son Sürüm',
+      source: source || 'winget',
+    });
+  }
+  return { ok: true, items };
 });
 
 // IPC: Auto-register or install Microsoft Winget (App Installer)
@@ -1662,7 +1946,7 @@ ipcMain.handle('kp:run-ping-test', async () => {
   return { ok: true, results };
 });
 
-const allowedUninstallCommands = new Set();
+const allowedUninstallRecords = new Map();
 let lastExportedDriverFolder = null;
 
 async function fetchRegistryUninstallList() {
@@ -1678,19 +1962,26 @@ async function fetchRegistryUninstallList() {
     foreach ($path in $paths) {
       Get-ItemProperty -Path $path -ErrorAction SilentlyContinue | ForEach-Object {
         $name = [string]$_.DisplayName;
-        if (-not [string]::IsNullOrWhiteSpace($name) -and -not $_.SystemComponent -and -not [string]::IsNullOrWhiteSpace([string]$_.UninstallString)) {
+        $uninst = [string]$_.UninstallString;
+        $quiet = [string]$_.QuietUninstallString;
+        if (-not [string]::IsNullOrWhiteSpace($name) -and -not $_.SystemComponent -and (-not [string]::IsNullOrWhiteSpace($uninst) -or -not [string]::IsNullOrWhiteSpace($quiet))) {
           $key = $name.Trim().ToLower();
           if (-not $seen.ContainsKey($key)) {
             $seen[$key] = $true;
             $sizeKb = 0;
             if ($_.EstimatedSize) { $sizeKb = [int64]$_.EstimatedSize }
+            $primaryCmd = if (-not [string]::IsNullOrWhiteSpace($uninst)) { $uninst.Trim() } else { $quiet.Trim() };
             $list += [pscustomobject]@{
               name = $name.Trim();
               publisher = [string]$_.Publisher;
               version = [string]$_.DisplayVersion;
               sizeMb = [math]::Round($sizeKb / 1024, 1);
-              uninstallString = [string]$_.UninstallString;
+              uninstallString = $primaryCmd;
+              quietUninstallString = $quiet.Trim();
+              psChildName = [string]$_.PSChildName;
+              windowsInstaller = [bool]($_.WindowsInstaller -eq 1);
               installDate = [string]$_.InstallDate;
+              hasQuiet = (-not [string]::IsNullOrWhiteSpace($quiet) -or ($_.WindowsInstaller -eq 1));
             };
           }
         }
@@ -1705,16 +1996,128 @@ async function fetchRegistryUninstallList() {
   try {
     const parsed = res.stdout ? JSON.parse(res.stdout) : [];
     const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
-    allowedUninstallCommands.clear();
+    allowedUninstallRecords.clear();
+    const publicApps = [];
     for (const item of arr) {
       if (item && typeof item.uninstallString === 'string' && item.uninstallString.trim()) {
-        allowedUninstallCommands.add(item.uninstallString.trim());
+        const key = item.uninstallString.trim();
+        allowedUninstallRecords.set(key, {
+          name: String(item.name || ''),
+          uninstallString: key,
+          quietUninstallString: String(item.quietUninstallString || '').trim(),
+          psChildName: String(item.psChildName || '').trim(),
+          windowsInstaller: Boolean(item.windowsInstaller),
+        });
+        publicApps.push({
+          name: String(item.name || ''),
+          publisher: String(item.publisher || ''),
+          version: String(item.version || ''),
+          sizeMb: Number(item.sizeMb) || 0,
+          uninstallString: key,
+          installDate: String(item.installDate || ''),
+          hasQuiet: Boolean(item.hasQuiet),
+        });
       }
     }
-    return { ok: true, apps: arr };
+    return { ok: true, apps: publicApps };
   } catch {
     return { ok: true, apps: [] };
   }
+}
+
+function parseWindowsCommandLine(rawCmd, preferSilent = false, record = null) {
+  const expanded = String(rawCmd || '')
+    .trim()
+    .replace(/%([^%]+)%/g, (_m, varName) => {
+      const foundKey = Object.keys(process.env).find(
+        (k) => k.toLowerCase() === String(varName).toLowerCase()
+      );
+      return foundKey ? process.env[foundKey] || '' : '';
+    });
+
+  // Case 1: MSI package (either explicit msiexec or WindowsInstaller flag + {GUID})
+  const guidSource = `${expanded} ${record?.psChildName || ''}`;
+  const guidMatch = guidSource.match(/\{[0-9A-Fa-f-]{36}\}/);
+  if ((/msiexec/i.test(expanded) || record?.windowsInstaller) && guidMatch) {
+    const guid = guidMatch[0];
+    return {
+      exe: resolveSystemExe('msiexec.exe'),
+      argsString: preferSilent ? `/x ${guid} /qn /norestart` : `/x ${guid} /qb`,
+    };
+  }
+
+  // Case 2: Quoted executable path ("C:\Program Files\App\unins000.exe" /SILENT)
+  if (expanded.startsWith('"')) {
+    const endQuote = expanded.indexOf('"', 1);
+    if (endQuote > 1) {
+      const exe = expanded.slice(1, endQuote).trim();
+      const rest = expanded.slice(endQuote + 1).trim();
+      return { exe, argsString: rest };
+    }
+  }
+
+  // Case 3: Unquoted executable path with or without spaces (C:\Program Files (x86)\...\uninst.exe /S)
+  const exeRegex = /\.exe(?=\s|$)/gi;
+  let m;
+  let bestSplit = null;
+  while ((m = exeRegex.exec(expanded)) !== null) {
+    const endIdx = m.index + 4;
+    const candidateExe = expanded.slice(0, endIdx).trim();
+    if (fs.existsSync(candidateExe)) {
+      bestSplit = {
+        exe: candidateExe,
+        argsString: expanded.slice(endIdx).trim(),
+      };
+      break;
+    }
+    if (!bestSplit) {
+      bestSplit = {
+        exe: candidateExe,
+        argsString: expanded.slice(endIdx).trim(),
+      };
+    }
+  }
+  if (bestSplit) return bestSplit;
+
+  // Fallback split on first whitespace
+  const firstSpace = expanded.search(/\s/);
+  if (firstSpace > 0) {
+    return {
+      exe: expanded.slice(0, firstSpace).trim(),
+      argsString: expanded.slice(firstSpace + 1).trim(),
+    };
+  }
+  return { exe: expanded, argsString: '' };
+}
+
+function runStartProcessPowerShell(exePath, argsString, elevate = false, timeoutMs = 240000) {
+  const psExe = resolvePowerShellExe();
+  const ps = `
+    $ErrorActionPreference = 'Stop';
+    $exe = $env:KP_UNINST_EXE;
+    $argStr = $env:KP_UNINST_ARGS;
+    if (-not $exe) { throw 'Kaldırma yürütülebilir dosyası boş.' }
+    $params = @{
+      FilePath = $exe;
+      Wait = $true;
+      PassThru = $true;
+    };
+    if (-not [string]::IsNullOrWhiteSpace($argStr)) {
+      $params['ArgumentList'] = $argStr;
+    }
+    ${elevate ? "$params['Verb'] = 'RunAs';" : ''}
+    $p = Start-Process @params;
+    exit $p.ExitCode
+  `;
+  return runCommandAsync(
+    psExe,
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+    timeoutMs,
+    {
+      KP_UNINST_EXE: exePath,
+      KP_UNINST_ARGS: argsString || '',
+    }
+  );
 }
 
 // IPC: List installed Windows programs from Registry Uninstall keys
@@ -1725,8 +2128,8 @@ ipcMain.handle('kp:list-installed-apps', async () => {
   return fetchRegistryUninstallList();
 });
 
-// IPC: Launch app uninstaller safely (must match a verified Registry Uninstall entry)
-ipcMain.handle('kp:uninstall-app', async (_event, uninstallString) => {
+// IPC: Launch app uninstaller reliably (parses quoted/unquoted paths, MSI, QuietUninstallString & UAC RunAs fallback)
+ipcMain.handle('kp:uninstall-app', async (_event, uninstallString, preferSilent = false) => {
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
   }
@@ -1734,36 +2137,98 @@ ipcMain.handle('kp:uninstall-app', async (_event, uninstallString) => {
     return { ok: false, error: 'Geçersiz kaldırma komutu.' };
   }
   const raw = uninstallString.trim();
-  if (!allowedUninstallCommands.has(raw)) {
+  if (!allowedUninstallRecords.has(raw)) {
     await fetchRegistryUninstallList();
   }
-  if (!allowedUninstallCommands.has(raw)) {
+  const record = allowedUninstallRecords.get(raw);
+  if (!record) {
     return { ok: false, error: 'Yalnızca Windows Kayıt Defterinde kayıtlı kaldırma komutları çalıştırılabilir.' };
   }
-  const cmdExe = resolveSystemExe('cmd.exe');
-  let trimmed = raw;
-  if (/msiexec/i.test(trimmed) && /\s\/I\{/i.test(trimmed)) {
-    trimmed = trimmed.replace(/\s\/I(\{[^}]+\})/i, ' /X$1');
+
+  const chosenCmd =
+    preferSilent && record.quietUninstallString ? record.quietUninstallString : record.uninstallString;
+  const parsed = parseWindowsCommandLine(chosenCmd, Boolean(preferSilent), record);
+
+  if (!parsed.exe) {
+    return { ok: false, error: 'Kaldırma dosyası çözümlenemedi. "WinGet ile Kaldır" seçeneğini deneyin.' };
   }
-  return new Promise((resolve) => {
-    execFile(
-      cmdExe,
-      ['/d', '/s', '/c', trimmed],
-      {
-        windowsHide: false,
-        timeout: 180000,
-        windowsVerbatimArguments: true,
-        env: buildSafeEnv(),
-      },
-      (error, _stdout, stderr) => {
-        if (error) {
-          resolve({ ok: false, error: String(stderr || error.message || 'Kaldırma başlatılamadı.').trim() });
-        } else {
-          resolve({ ok: true });
-        }
-      }
-    );
-  });
+  if (path.isAbsolute(parsed.exe) && !fs.existsSync(parsed.exe)) {
+    return {
+      ok: false,
+      error: `Kaldırma dosyası diskte bulunamadı (${path.basename(parsed.exe)}). "WinGet ile Kaldır" seçeneğini deneyin.`,
+    };
+  }
+
+  let res = await runStartProcessPowerShell(parsed.exe, parsed.argsString, false, 240000);
+  if (!res.ok) {
+    const errText = `${res.stderr || ''}\n${res.stdout || ''}`;
+    if (
+      res.code === 740 ||
+      /elevation|requires elevation|yönetici|yetki|requested operation requires|eacces/i.test(errText)
+    ) {
+      res = await runStartProcessPowerShell(parsed.exe, parsed.argsString, true, 240000);
+    }
+  }
+
+  // Exit codes 0 or 3010 (restart required) mean success
+  if (res.ok || res.code === 3010) {
+    return { ok: true, rebootRequired: res.code === 3010 };
+  }
+  if (res.code === 1602 || res.code === 1223) {
+    return { ok: false, error: 'Kaldırma işlemi kullanıcı tarafından iptal edildi.' };
+  }
+  return {
+    ok: false,
+    error: res.stderr || `Kaldırma başarısız (Kod ${res.code}). "WinGet ile Kaldır" seçeneğini deneyebilirsiniz.`,
+  };
+});
+
+// IPC: Uninstall application cleanly via Winget fallback (great for Store/MSIX/broken Registry entries)
+ipcMain.handle('kp:uninstall-winget', async (_event, appName) => {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Yalnızca Windows üzerinde çalışır.' };
+  }
+  const cleanName = String(appName || '').replace(/[\r\n\0`$|;&<>"]/g, ' ').trim();
+  if (!cleanName || cleanName.length > 160) {
+    return { ok: false, error: 'Geçersiz uygulama adı.' };
+  }
+
+  const baseArgs = [
+    'uninstall',
+    '--name',
+    cleanName,
+    '--exact',
+    '--disable-interactivity',
+    '--accept-source-agreements',
+  ];
+  let res = await runWingetCommand(baseArgs, 240000);
+  if (res.wingetMissing) {
+    return { ok: false, wingetMissing: true, error: res.stderr };
+  }
+  let combined = `${res.stdout || ''}\n${res.stderr || ''}`;
+  if (!res.ok && /no installed package found/i.test(combined)) {
+    const looseArgs = [
+      'uninstall',
+      '--name',
+      cleanName,
+      '--disable-interactivity',
+      '--accept-source-agreements',
+    ];
+    res = await runWingetCommand(looseArgs, 240000);
+    combined = `${res.stdout || ''}\n${res.stderr || ''}`;
+  }
+  if (
+    !res.ok &&
+    (res.code === -1978335190 ||
+      res.code === 740 ||
+      /elevation|administrator|yönetici|access is denied|0x8a150108/i.test(combined))
+  ) {
+    res = await runWingetWithElevation(baseArgs, 240000);
+  }
+  return {
+    ok: res.ok,
+    error: res.ok ? undefined : stripAnsiAndSpinners(res.stderr || res.stdout) || 'WinGet üzerinden kaldırılamadı.',
+  };
 });
 
 // IPC: Export Windows drivers to a user-selected folder via pnputil

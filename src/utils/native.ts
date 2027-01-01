@@ -43,8 +43,21 @@ export interface NativeSystemSpecs {
   freeRamGb: number;
   uptimeHours: number;
   gpuName: string | null;
+  gpuDriverVersion?: string | null;
   motherboard: string | null;
+  systemModel?: string | null;
   biosVersion: string | null;
+  biosDate?: string | null;
+  biosMode?: string | null;
+  secureBoot?: string | null;
+  tpmStatus?: string | null;
+  ramSummary?: string | null;
+  windowsDisplayVersion?: string | null;
+  windowsBuild?: string | null;
+  installDateIso?: string | null;
+  lastBootIso?: string | null;
+  licenseStatus?: string | null;
+  powerPlan?: string | null;
   disks: NativeDiskInfo[];
 }
 
@@ -96,6 +109,14 @@ export interface NativeInstalledApp {
   sizeMb: number;
   uninstallString: string;
   installDate: string;
+  hasQuiet?: boolean;
+}
+
+export interface WingetSearchResultItem {
+  name: string;
+  id: string;
+  version: string;
+  source: string;
 }
 
 export interface NativeWifiProfile {
@@ -146,8 +167,10 @@ export interface KurulumNativeBridge {
   getSystemSpecs: () => Promise<NativeSystemSpecs>;
   getLiveMetrics: () => Promise<NativeLiveMetrics>;
   getAppVersion: () => Promise<string>;
-  installWinget: (wingetId: string) => Promise<NativeCommandResult>;
+  installWinget: (wingetId: string) => Promise<NativeCommandResult & { alreadyInstalled?: boolean }>;
   installWingetCli: () => Promise<{ ok: boolean; method?: string; error?: string }>;
+  repairWingetSource: () => Promise<{ ok: boolean; wingetMissing?: boolean; error?: string }>;
+  searchWinget: (query: string) => Promise<{ ok: boolean; wingetMissing?: boolean; error?: string; items: WingetSearchResultItem[] }>;
   upgradeWinget: (wingetId: string) => Promise<NativeCommandResult>;
   upgradeAllWinget: () => Promise<NativeCommandResult>;
   listInstalledWinget: () => Promise<{ ok: boolean; wingetMissing?: boolean; error?: string; ids: string[] }>;
@@ -180,7 +203,11 @@ export interface KurulumNativeBridge {
   ) => Promise<{ ok: boolean; error?: string }>;
   runPingTest: () => Promise<{ ok: boolean; error?: string; results: NativePingResult[] }>;
   listInstalledApps: () => Promise<{ ok: boolean; error?: string; apps: NativeInstalledApp[] }>;
-  uninstallApp: (uninstallString: string) => Promise<{ ok: boolean; error?: string }>;
+  uninstallApp: (
+    uninstallString: string,
+    preferSilent?: boolean
+  ) => Promise<{ ok: boolean; rebootRequired?: boolean; error?: string }>;
+  uninstallWinget: (appName: string) => Promise<{ ok: boolean; wingetMissing?: boolean; error?: string }>;
   exportDrivers: () => Promise<{ ok: boolean; canceled?: boolean; folder?: string; output?: string; error?: string }>;
   restoreDrivers: () => Promise<{ ok: boolean; canceled?: boolean; folder?: string; output?: string; error?: string }>;
   getWifiProfiles: () => Promise<{ ok: boolean; error?: string; profiles: NativeWifiProfile[] }>;

@@ -49,7 +49,7 @@ export function ChecklistView({
   return (
     <div className="space-y-6 animate-view-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 hairline-b">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 hairline-b">
         <div className="space-y-1">
           <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
             Format Sonrası Kontrol Listesi
@@ -113,7 +113,7 @@ export function ChecklistView({
             <select
               value={group}
               onChange={(e) => setGroup(e.target.value as ChecklistGroup)}
-              className="h-10 px-4 rounded-full bg-black hairline text-sm text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none"
+              className="h-10 pl-4 rounded-full bg-black hairline kp-select text-sm text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none cursor-pointer"
             >
               {GROUPS.map((g) => (
                 <option key={g} value={g} className="bg-[#141416]">

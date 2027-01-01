@@ -32,6 +32,7 @@ import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { ScriptDrawer } from './components/ScriptDrawer';
 import { SystemView } from './components/SystemView';
 import {
+  AUTO_INSTALL_UPDATE_STORAGE_KEY,
   AUTO_UPDATE_STORAGE_KEY,
   DEFAULT_UPDATE_REPO,
   UPDATE_REPO_STORAGE_KEY,
@@ -45,6 +46,7 @@ import type {
   ItemKind,
   NavSection,
   PresetPack,
+  UpdateProgressPayload,
 } from './types';
 import { getNativeBridge, isDesktopApp } from './utils/native';
 import { triggerFileDownload } from './utils/scripts';
@@ -168,6 +170,8 @@ export default function App() {
   const [scriptDrawerOpen, setScriptDrawerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [availableAppUpdate, setAvailableAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [autoUpdateProgress, setAutoUpdateProgress] = useState<UpdateProgressPayload | null>(null);
+  const [autoUpdateDismissed, setAutoUpdateDismissed] = useState(false);
   const [appVersion, setAppVersion] = useState('1.3.0');
   const [sidebarCompact, setSidebarCompact] = useState<boolean>(() => {
     try {
@@ -180,28 +184,74 @@ export default function App() {
   useEffect(() => {
     const bridge = getNativeBridge();
     if (!bridge) return;
+    let cancelled = false;
+    let autoTriggerTimer: number | null = null;
+    let autoStarted = false;
+
     bridge
       .getAppVersion()
       .then((v) => {
-        if (v) setAppVersion(v);
+        if (!cancelled && v) setAppVersion(v);
       })
       .catch(() => {});
-    try {
-      const enabled = localStorage.getItem(AUTO_UPDATE_STORAGE_KEY) !== 'false';
-      const repo = localStorage.getItem(UPDATE_REPO_STORAGE_KEY) || DEFAULT_UPDATE_REPO;
-      if (!enabled || !repo) return;
-      bridge
-        .checkAppUpdate(repo)
-        .then((info) => {
-          if (info.ok && info.hasUpdate) {
+
+    const unsubProgress = bridge.onUpdateProgress((payload) => {
+      if (!cancelled) setAutoUpdateProgress(payload);
+    });
+
+    const runCheckAndMaybeAutoInstall = () => {
+      try {
+        const enabled = localStorage.getItem(AUTO_UPDATE_STORAGE_KEY) !== 'false';
+        const repo = localStorage.getItem(UPDATE_REPO_STORAGE_KEY) || DEFAULT_UPDATE_REPO;
+        if (!enabled || !repo) return;
+
+        bridge
+          .checkAppUpdate(repo)
+          .then((info) => {
+            if (cancelled || !info.ok || !info.hasUpdate) return;
             setAvailableAppUpdate(info);
-            setToast(`Yeni sürüm hazır: v${info.latestVersion} · Uygulama içinden güncelleyebilirsiniz`);
-          }
-        })
-        .catch(() => {});
-    } catch {
-      // Ignore
-    }
+            setAutoUpdateDismissed(false);
+            const autoInstallEnabled =
+              localStorage.getItem(AUTO_INSTALL_UPDATE_STORAGE_KEY) !== 'false';
+            if (autoInstallEnabled && info.downloadUrl && !autoStarted) {
+              setToast(`Yeni sürüm v${info.latestVersion} bulundu · Otomatik güncelleme başlıyor...`);
+              autoTriggerTimer = window.setTimeout(() => {
+                if (cancelled || autoStarted || !info.downloadUrl) return;
+                autoStarted = true;
+                bridge
+                  .downloadAndInstallUpdate(
+                    info.downloadUrl,
+                    info.assetName || `Kurulum-Pro-Update-${info.latestVersion}.zip`
+                  )
+                  .then((res) => {
+                    if (!cancelled && !res.ok && res.error) {
+                      autoStarted = false;
+                      setToast(res.error);
+                    }
+                  })
+                  .catch(() => {
+                    autoStarted = false;
+                  });
+              }, 3500);
+            } else {
+              setToast(`Yeni sürüm hazır: v${info.latestVersion} · Uygulama içinden güncelleyebilirsiniz`);
+            }
+          })
+          .catch(() => {});
+      } catch {
+        // Ignore
+      }
+    };
+
+    runCheckAndMaybeAutoInstall();
+    const intervalId = window.setInterval(runCheckAndMaybeAutoInstall, 45 * 60 * 1000);
+
+    return () => {
+      cancelled = true;
+      if (autoTriggerTimer !== null) window.clearTimeout(autoTriggerTimer);
+      window.clearInterval(intervalId);
+      unsubProgress();
+    };
   }, []);
 
   useEffect(() => {
@@ -356,6 +406,21 @@ export default function App() {
       notify(`${item.name} eklendi ve pakete seçildi.`);
     }
     setEditingItem(null);
+  }
+
+  function handleAddQuickItem(item: CatalogItem) {
+    setCustomItems((prev) => {
+      const exists = prev.some(
+        (existing) =>
+          existing.wingetId &&
+          item.wingetId &&
+          existing.wingetId.toLowerCase() === item.wingetId.toLowerCase()
+      );
+      if (exists) return prev;
+      return [item, ...prev];
+    });
+    setSelectedItemIds((prev) => (prev.includes(item.id) ? prev : [item.id, ...prev]));
+    notify(`${item.name} kataloğa eklendi ve pakete seçildi.`);
   }
 
   function handleDeleteCustomItem(id: string) {
@@ -825,6 +890,7 @@ export default function App() {
               onMarkInstalled={markItemInstalled}
               onSelectVisible={handleSelectVisible}
               onAddNew={() => handleOpenAdd('app')}
+              onAddQuickItem={handleAddQuickItem}
               onEditItem={(item) => {
                 setEditingItem(item);
                 setAddDefaultKind(item.kind);
@@ -847,6 +913,7 @@ export default function App() {
               onMarkInstalled={markItemInstalled}
               onSelectVisible={handleSelectVisible}
               onAddNew={() => handleOpenAdd('driver')}
+              onAddQuickItem={handleAddQuickItem}
               onEditItem={(item) => {
                 setEditingItem(item);
                 setAddDefaultKind(item.kind);
@@ -939,12 +1006,49 @@ export default function App() {
 
       <OfflineBanner />
 
+      {/* Live Auto-Update Floating HUD */}
+      {autoUpdateProgress &&
+        autoUpdateProgress.stage !== 'error' &&
+        !autoUpdateDismissed && (
+          <div className="fixed bottom-6 right-5 z-[62] w-[calc(100vw-2.5rem)] sm:w-80 p-4 rounded-[22px] apple-vibrancy shadow-2xl space-y-2 animate-modal-enter">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#f5f5f7] truncate">
+                {autoUpdateProgress.stage === 'downloading'
+                  ? `Güncelleme indiriliyor${availableAppUpdate?.latestVersion ? ` · v${availableAppUpdate.latestVersion}` : ''}`
+                  : autoUpdateProgress.stage === 'verifying'
+                    ? 'Paket doğrulanıyor...'
+                    : 'Uygulanıyor ve yenileniyor...'}
+              </span>
+              <span className="font-mono text-[#409cff] tabular-nums shrink-0">
+                %{autoUpdateProgress.percent}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+              <div
+                className="relative h-full rounded-full bg-[#0a84ff] transition-[width] duration-200 overflow-hidden"
+                style={{ width: `${autoUpdateProgress.percent}%` }}
+              >
+                <span className="kp-bar-shimmer" aria-hidden="true" />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setAutoUpdateDismissed(true)}
+                className="text-[11px] text-[#636366] hover:text-[#f5f5f7]"
+              >
+                Gizle
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* Apple-style Floating Pill Toast */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[60] px-5 py-2.5 rounded-full bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/[0.12] text-sm font-medium text-[#f5f5f7] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9)] whitespace-nowrap animate-toast"
+          className="fixed bottom-6 left-1/2 z-[60] max-w-[calc(100vw-2rem)] truncate sm:whitespace-nowrap px-5 py-2.5 rounded-full bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/[0.12] text-sm font-medium text-[#f5f5f7] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9)] animate-toast"
         >
           {toast}
         </div>

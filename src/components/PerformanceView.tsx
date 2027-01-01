@@ -257,7 +257,7 @@ export function PerformanceView({ onNotify }: PerformanceViewProps) {
   return (
     <div className="space-y-8 animate-view-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 hairline-b">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 hairline-b">
         <div className="space-y-1">
           <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-[#f5f5f7]">
             Oyun ve Performans Merkezi

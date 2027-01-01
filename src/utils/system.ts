@@ -252,4 +252,4 @@ export function formatSystemReportText(snap: SystemSnapshot, refreshHz: number |
   return lines.join('\n');
 }
 
-export const WINDOWS_DEEP_SPEC_COMMAND = `Get-ComputerInfo | Select-Object CsManufacturer,CsModel,OsName,OsVersion,BiosSMBIOSBIOSVersion; Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors; Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion; Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer,Capacity,Speed; Get-PhysicalDisk | Select-Object FriendlyName,MediaType,Size,HealthStatus`;
+export const WINDOWS_DEEP_SPEC_COMMAND = `Get-ComputerInfo | Select-Object CsManufacturer,CsModel,OsName,OsDisplayVersion,OsVersion,OsBuildNumber,OsInstallDate,OsLastBootUpTime,BiosSMBIOSBIOSVersion,BiosReleaseDate; Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors; Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion; Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer,Capacity,Speed; Get-PhysicalDisk | Select-Object FriendlyName,MediaType,Size,HealthStatus`;

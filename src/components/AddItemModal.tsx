@@ -197,7 +197,7 @@ export function AddItemModal({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ItemCategory)}
-                className="w-full h-10 px-4 rounded-full bg-black hairline text-sm text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none transition-colors"
+                className="w-full h-10 pl-4 rounded-full bg-black hairline kp-select text-sm text-[#f5f5f7] focus:border-[#0a84ff] focus:outline-none transition-colors cursor-pointer"
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat} className="bg-[#141416] text-[#f5f5f7]">
