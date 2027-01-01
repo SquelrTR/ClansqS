@@ -1,0 +1,41 @@
+{
+  "appId": "com.kurulumpro.desktop",
+  "productName": "Kurulum Pro",
+  "copyright": "Kurulum Pro",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "public/pwa-512x512.png",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/pwa-512x512.png",
+    "requestedExecutionLevel": "requireAdministrator"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Kurulum Pro",
+    "artifactName": "Kurulum-Pro-Setup-${version}.exe",
+    "language": "1055"
+  },
+  "portable": {
+    "artifactName": "Kurulum-Pro-Portable-${version}.exe"
+  }
+}

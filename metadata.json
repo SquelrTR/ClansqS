@@ -1,0 +1,6 @@
+{
+  "name": "Kurulum Pro",
+  "description": "Format sonrası resmi kaynaklardan uygulama ve sürücü kurulumu, sistem özellikleri inceleyici, yerel dosya analizi ve optimizasyon merkezi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
